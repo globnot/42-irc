@@ -33,15 +33,24 @@ On crée toujours la branche depuis `main` à jour (`git pull origin main` avant
 
 ## Commits
 
-Format : `<type>: <description au présent, en anglais>`
+On suit la spec [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) :
 
-Types : `feat`, `fix`, `refactor`, `docs`, `test`, `chore`.
+```
+<type>[scope optionnel]: <description>
+```
+
+Types utilisés sur ce projet : `feat`, `fix`, `refactor`, `docs`, `test`, `chore`.
 
 ```
 feat: add JOIN command handling
 fix: prevent double-free on client disconnect
 refactor: split Server::handleClient into smaller methods
+feat(channel): add topic restriction to operators
 ```
+
+Le scope entre parenthèses (ex: `(channel)`) est optionnel, à utiliser quand ça précise utilement quelle partie du code est touchée.
+
+Pas de breaking change à gérer sur ce projet (pas de versioning sémantique/changelog auto), donc pas besoin de la notation `!`/`BREAKING CHANGE:` de la spec — on reste sur le sous-ensemble utile pour nous : des messages clairs et uniformes.
 
 Un commit = un changement logique cohérent. **Important avec le workflow fast-forward only** (voir plus bas) : chaque commit individuel atterrit tel quel sur `main`, il n'y a pas de nettoyage automatique à la fin. Donc pas de commit "wip" ou "fix fix fix" qui traîne — on nettoie avec `git rebase -i` avant d'ouvrir/finaliser la PR (voir section Pull Requests).
 
