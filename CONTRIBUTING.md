@@ -42,6 +42,47 @@ Un commit = un changement logique cohérent. Pas de commit "wip" ou "fix fix fix
 5. Merge en **squash** (option "Squash and merge" sur GitHub) : garde l'historique de `main` propre, une ligne par fonctionnalité.
 6. Supprimer la branche après merge (bouton GitHub après le merge, ou `git branch -d`/`git push origin --delete`).
 
+## Workflow complet (cheat-sheet)
+
+```bash
+# 1. Partir d'une main à jour
+git checkout main
+git pull origin main
+
+# 2. Créer sa branche de feature
+git checkout -b feature/mode-command
+
+# 3. Travailler, committer au fil de l'avancement
+git add <fichiers>
+git commit -m "feat: add MODE command skeleton"
+# ... autres commits ...
+
+# 4. Si main a avancé pendant qu'on bosse (l'autre a mergé une PR)
+git fetch origin
+git rebase origin/main
+
+# 5. Premier push de la branche
+git push -u origin feature/mode-command
+# push suivants : juste `git push`
+```
+
+Ensuite, sur GitHub (interface web, pas de commande puisque `main` est protégée) :
+
+6. **Compare & pull request** → ouvrir la PR (titre clair + description courte).
+7. L'autre review et approuve (ou demande des changements).
+8. **Squash and merge** → crée un commit unique et propre sur `main`.
+9. **Delete branch** (bouton qui apparaît juste après le merge).
+
+Puis nettoyage en local :
+
+```bash
+git checkout main
+git pull origin main                   # récupère le commit squashé
+git branch -d feature/mode-command     # supprime la branche locale (safe, déjà mergée)
+```
+
+Et on recommence au point 1 pour la fonctionnalité suivante.
+
 ## Répartition des zones (à ajuster ensemble)
 
 Pour éviter de se marcher dessus sur les mêmes fichiers :
