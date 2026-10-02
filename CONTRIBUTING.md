@@ -6,6 +6,18 @@ Ce document décrit comment on travaille à deux sur ce repo. Pas de dogme, just
 
 `main` doit **toujours compiler** et être dans un état stable. On ne push jamais dessus directement (c'est bloqué par la branch protection GitHub) : tout passe par une Pull Request.
 
+## Configuration GitHub requise (fast-forward only)
+
+Pour que la règle soit respectée même si quelqu'un clique sur le mauvais bouton par erreur, sur GitHub : **Settings → General → Pull Requests**
+
+- Décoche **Allow merge commits**
+- Décoche **Allow squash merging**
+- Garde seulement **Allow rebase merging** cochée
+
+Et dans **Settings → Branches → règle sur `main`** : coche **Require linear history** (bloque tout commit de merge qui tenterait quand même de passer).
+
+Côté local, le repo est configuré avec `git config merge.ff only` (déjà fait) : un `git merge` qui ne serait pas un simple déplacement de pointeur échoue au lieu de créer un commit de merge.
+
 ## Nommage des branches
 
 Format : `<type>/<sujet-court-en-kebab-case>`
@@ -31,16 +43,17 @@ fix: prevent double-free on client disconnect
 refactor: split Server::handleClient into smaller methods
 ```
 
-Un commit = un changement logique cohérent. Pas de commit "wip" ou "fix fix fix" qui traîne sur une branche qui va être mergée — on squash/reorganise avant d'ouvrir la PR si besoin.
+Un commit = un changement logique cohérent. **Important avec le workflow fast-forward only** (voir plus bas) : chaque commit individuel atterrit tel quel sur `main`, il n'y a pas de nettoyage automatique à la fin. Donc pas de commit "wip" ou "fix fix fix" qui traîne — on nettoie avec `git rebase -i` avant d'ouvrir/finaliser la PR (voir section Pull Requests).
 
 ## Pull Requests
 
-1. Branche à jour avec `main` avant d'ouvrir la PR (rebase ou merge `main` dedans si `main` a avancé).
-2. Titre clair, description courte : ce que ça fait, comment le tester si pertinent.
-3. PR **petite et focalisée** : une fonctionnalité/un fix à la fois. Pas de PR de 2000 lignes qui touche 10 fichiers sans rapport.
-4. **Une review obligatoire** de l'autre avant merge (configuré sur GitHub).
-5. Merge en **squash** (option "Squash and merge" sur GitHub) : garde l'historique de `main` propre, une ligne par fonctionnalité.
-6. Supprimer la branche après merge (bouton GitHub après le merge, ou `git branch -d`/`git push origin --delete`).
+1. Branche à jour avec `main` (`git fetch origin && git rebase origin/main`) avant d'ouvrir la PR.
+2. **Nettoyer ses commits** avec `git rebase -i origin/main` : fusionner les "wip"/"fix typo", reformuler les messages. Avec le fast-forward only, ce qui est sur la branche atterrit tel quel sur `main` — pas de rattrapage automatique au moment du merge.
+3. Titre clair, description courte : ce que ça fait, comment le tester si pertinent.
+4. PR **petite et focalisée** : une fonctionnalité/un fix à la fois. Pas de PR de 2000 lignes qui touche 10 fichiers sans rapport.
+5. **Une review obligatoire** de l'autre avant merge (configuré sur GitHub).
+6. Merge en **fast-forward** (option "Rebase and merge" sur GitHub) : chaque commit individuel est rejoué par-dessus `main`, pas de commit de merge créé, historique linéaire ET détail des commits conservé.
+7. Supprimer la branche après merge (bouton GitHub après le merge, ou `git branch -d`/`git push origin --delete`).
 
 ## Workflow complet (cheat-sheet)
 
@@ -61,17 +74,20 @@ git commit -m "feat: add MODE command skeleton"
 git fetch origin
 git rebase origin/main
 
-# 5. Premier push de la branche
+# 5. Juste avant d'ouvrir la PR : nettoyer ses propres commits si besoin
+git rebase -i origin/main   # squash les "wip", reformule les messages
+
+# 6. Premier push de la branche
 git push -u origin feature/mode-command
-# push suivants : juste `git push`
+# push suivants (après un rebase, l'historique a changé) : git push --force-with-lease
 ```
 
 Ensuite, sur GitHub (interface web, pas de commande puisque `main` est protégée) :
 
-6. **Compare & pull request** → ouvrir la PR (titre clair + description courte).
-7. L'autre review et approuve (ou demande des changements).
-8. **Squash and merge** → crée un commit unique et propre sur `main`.
-9. **Delete branch** (bouton qui apparaît juste après le merge).
+7. **Compare & pull request** → ouvrir la PR (titre clair + description courte).
+8. L'autre review et approuve (ou demande des changements).
+9. **Rebase and merge** → rejoue chaque commit par-dessus `main`, aucun commit de merge créé.
+10. **Delete branch** (bouton qui apparaît juste après le merge).
 
 Puis nettoyage en local :
 
