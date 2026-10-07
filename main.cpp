@@ -6,7 +6,7 @@
 /*   By: aborda <aborda@student.42.fr>              +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/02 14:23:44 by aborda            #+#    #+#             */
-/*   Updated: 2026/10/06 12:08:22 by aborda           ###   ########.fr       */
+/*   Updated: 2026/10/07 09:36:37 by aborda           ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,6 +15,10 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <unistd.h>
+#include <iostream>
+#include <poll.h>
+
+#define MAX_CLIENTS 100
 
 int main(int ac, char **av)
 {
@@ -75,11 +79,65 @@ int main(int ac, char **av)
 	*/
 	struct sockaddr_in client_addr;
 	socklen_t client_size = sizeof(client_addr);
-	int accept_fd = accept(socket_fd, (struct sockaddr *)&client_addr, &client_size);
-	if (accept_fd == -1)
+
+	/*
+	** poll()
+	** Analogie: Un agent de securite qui surveille plusieurs portes. Il attend et des qu'une
+	** porte signale un passage, il le note sur sa liste.
+	** Resultat: poll() bloque jusqu'a ce qu'au moins un descripteur de la liste soit pret,
+	** puis remplit revents dans chaque fiche. Il faut ensuite parcourir la liste pour savoir lesquels
+	** ont un evenement.
+	*/
+	struct pollfd poll_fds[MAX_CLIENTS];
+	poll_fds[0].fd = socket_fd;
+	poll_fds[0].events = POLLIN;
+	int nfsd = 1;
+	while (true)
 	{
-		perror("Accept fd error");
-		close(socket_fd);
-		return (1);
+		int fds_ready = poll(poll_fds, nfsd, -1);
+		if (fds_ready == -1)
+		{
+			perror("Poll error");
+			close(socket_fd);
+			return (1);
+		}
+		for (int i = 0; i < nfsd; i++)
+		{
+			if (poll_fds[i].revents & POLLIN)
+			{
+				if (i == 0)
+				{
+					int accept_fd = accept(socket_fd, (struct sockaddr *)&client_addr, &client_size);
+					if (accept_fd == -1)
+					{
+						perror("Accept fd error");
+						close(socket_fd);
+						return (1);
+					}
+					if (nfsd >= MAX_CLIENTS)
+					{
+						close(accept_fd);
+						std::cout
+							<< "Caution: Max clients"
+							<< std::endl;
+					}
+					else
+					{
+						poll_fds[nfsd].fd = accept_fd;
+						poll_fds[nfsd].events = POLLIN;
+						nfsd++;
+						std::cout
+							<< "Client is connected"
+							<< std::endl;
+					}
+				}
+				else
+				{
+					// read
+				}
+			}
+		}
 	}
+
+	close(socket_fd);
 }
