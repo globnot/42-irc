@@ -143,6 +143,9 @@ int main(int ac, char **av)
 							<< "Client disconnected"
 							<< std::endl;
 							close(poll_fds[i].fd);
+							poll_fds[i] = poll_fds[nfsd - 1];
+							nfsd--;
+							i--;
 						}
 						else
 						{
@@ -150,6 +153,9 @@ int main(int ac, char **av)
 							<< "Reception error"
 							<< std::endl;
 							close(poll_fds[i].fd);
+							poll_fds[i] = poll_fds[nfsd - 1];
+							nfsd--;
+							i--;
 						}
 					}
 					if (bytesReceived > 0)
