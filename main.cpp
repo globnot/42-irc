@@ -118,8 +118,8 @@ int main(int ac, char **av)
 					{
 						close(accept_fd);
 						std::cout
-							<< "Caution: Max clients"
-							<< std::endl;
+						<< "Caution: Max clients"
+						<< std::endl;
 					}
 					else
 					{
@@ -127,13 +127,37 @@ int main(int ac, char **av)
 						poll_fds[nfsd].events = POLLIN;
 						nfsd++;
 						std::cout
-							<< "Client is connected"
-							<< std::endl;
+						<< "Client is connected"
+						<< std::endl;
 					}
 				}
 				else
 				{
-					// read
+					char buffer[1024];
+					ssize_t bytesReceived = recv(poll_fds[i].fd, buffer, sizeof(buffer) - 1, 0);
+					if (bytesReceived <= 0)
+					{
+						if (bytesReceived == 0)
+						{
+							std::cout
+							<< "Client disconnected"
+							<< std::endl;
+							close(poll_fds[i].fd);
+						}
+						else
+						{
+							std::cout
+							<< "Reception error"
+							<< std::endl;
+							close(poll_fds[i].fd);
+						}
+					}
+					if (bytesReceived > 0)
+					{
+						buffer[bytesReceived] = '\0';
+						std::cout
+						<< buffer;
+					}
 				}
 			}
 		}
