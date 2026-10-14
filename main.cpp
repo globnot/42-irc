@@ -17,13 +17,45 @@
 #include <unistd.h>
 #include <iostream>
 #include <poll.h>
+#include <sstream>
 
 #define MAX_CLIENTS 100
 
 int main(int ac, char **av)
 {
-	(void) ac;
-	(void) av;
+	if (ac != 3)
+	{
+		std::cout
+		<< "2 arguments required: port + password"
+		<< std::endl;
+		return (1);
+	}
+
+	int port;
+	std::istringstream iss(av[1]);
+	if (iss >> port && iss.eof())
+	{
+		std::cout
+		<< "Conversion success: "
+		<< port
+		<< std::endl;
+	}
+	else
+	{
+		std::cout
+		<< "Conversion error"
+		<< std::endl;
+		return (1);
+	}
+	if (port < 0 || port > 65535)
+	{
+		std::cout
+		<< "Port out of range"
+		<< std::endl;
+		return (1);
+	}
+
+	std::string password = av[2];
 
 	/*
 	** Creer un socket TCP
@@ -42,7 +74,7 @@ int main(int ac, char **av)
 	*/
 	struct sockaddr_in server_addr;
 	server_addr.sin_family = AF_INET;
-	server_addr.sin_port = htons(6667);
+	server_addr.sin_port = htons(port);
 	server_addr.sin_addr.s_addr = INADDR_ANY;
 
 	/*
