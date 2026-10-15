@@ -1,0 +1,35 @@
+#ifndef CLIENT_HPP
+# define CLIENT_HPP
+
+# include <string>
+
+class Client
+{
+	public:
+		Client(int fd);
+		~Client(void);
+
+		int			getFd() const;
+		std::string	getNickname() const;
+		std::string	getUsername() const;
+		bool		isRegistered() const;
+		std::string	&getRecvBuffer();
+		std::string	&getSendBuffer();
+
+		void		setNickname(const std::string &nick);
+		void		setUsername(const std::string &user);
+		void		setRegistered(bool status);
+
+		void		appendToRecvBuffer(const std::string &str);
+		void		appendToSendBuffer(const std::string &str);
+
+	private:
+		int			_fd;
+		std::string	_nickname;
+		std::string	_username;
+		bool		_is_registered;
+		std::string	_recvBuffer;
+		std::string	_sendBuffer;
+};
+
+#endif
