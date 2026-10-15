@@ -30,6 +30,9 @@ class Client
 		bool		_is_registered;
 		std::string	_recvBuffer;
 		std::string	_sendBuffer;
+
+		Client(const Client &src);
+		Client	&operator=(const Client &rhs);
 };
 
 #endif
