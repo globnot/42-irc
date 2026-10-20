@@ -5,8 +5,11 @@
 
 #include <poll.h>
 #include <string>
+#include <map>
 
 #define MAX_CLIENTS 100
+class Client;
+class Channel;
 
 class Server
 {
@@ -22,6 +25,7 @@ class Server
 		_poll_fds[2].fd == 5 alors _clients[2]->getFd() == 5
 		*/
 		Client *_clients[MAX_CLIENTS];
+		std::map<std::string, Channel*>	_channels;
 
 		Server(const Server &src);
 		Server &operator=(const Server &src);
@@ -31,6 +35,10 @@ class Server
 		~Server();
 
 		void run();
+
+		void	handleCommand(Client *client, const std::string &rawLine);
+		Channel*	getChannel(const std::string &name);
+		Client*		getClientByNick(const std::string &nick);
 };
 
 #endif
