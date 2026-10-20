@@ -1,0 +1,53 @@
+#include "Server.hpp"
+#include "Client.hpp"
+#include "Channel.hpp"
+#include <vector>
+#include <sstream>
+
+static std::vector<std::string>	splitString(const std::string &str)
+{
+	std::vector<std::string>	tokens;
+	std::stringstream	ss(str);
+	std::string	token;
+
+	while (ss >> token)
+		tokens.push_back(token);
+	return (tokens);
+}
+
+Client*	Server::getClientByNick(const std::string &nick)
+{
+	for (int i = 1; i < _nfsd; i++)
+	{
+		if (_clients[i] && _clients[i]->getNickname() == nick)
+			return _clients[i];
+	}
+	return NULL;
+}
+
+Channel* Server::getChannel(const std::string &name)
+{
+	std::map<std::string, Channel*>::iterator it = _channels.find(name);
+	if (it != _channels.end())
+		return it->second;
+	return NULL;
+}
+
+void	Server::handleCommand(Client *client, const std::string &rawLine)
+{
+	(void)client;
+	std::vector<std::string>	tokens = splitString(rawLine);
+	if (tokens.empty())
+		return ;
+
+	std::string	command = tokens[0];
+	for (size_t i = 0; i < command.length(); ++i)
+		command[i] = std::toupper(command[i]);
+
+	// if (command == "PASS")
+	// {
+	//
+	// }
+	// else if (command == "NICK")
+	// 	handleNick(client, tokens);
+}

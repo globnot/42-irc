@@ -250,9 +250,7 @@ void Server::run()
 						{
 							std::string substr = _clients[i]->getRecvBuffer().substr(0, pos);
 							std::cout << "Command received: " << substr << std::endl;
-							/*
 							handleCommand(_clients[i], substr);
-							*/
 							_clients[i]->getRecvBuffer().erase(0, pos + 2);
 						}
 					}
