@@ -245,13 +245,14 @@ void Server::run()
 						** On erase ce qu'on vient d'afficher du buffer.
 						*/
 						_clients[i]->appendToRecvBuffer(std::string (buffer, bytesReceived));
-						size_t pos = _clients[i]->getRecvBuffer().find("\r\n");
-						if (pos != std::string::npos)
+						size_t pos;
+						while ((pos = _clients[i]->getRecvBuffer().find("\r\n")) != std::string::npos)
 						{
 							std::string substr = _clients[i]->getRecvBuffer().substr(0, pos);
-							std::cout
-								<< substr
-								<< std::endl;
+							std::cout << "Command received: " << substr << std::endl;
+							/*
+							handleCommand(_clients[i], substr);
+							*/
 							_clients[i]->getRecvBuffer().erase(0, pos + 2);
 						}
 					}
