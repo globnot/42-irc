@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <sys/socket.h>
 #include <unistd.h>
+#include <fcntl.h>
 
 Server::Server(int port, const std::string &password) :
 	_port(port),
@@ -23,6 +24,19 @@ Server::Server(int port, const std::string &password) :
 	{
 		perror("socket");
 		throw std::runtime_error("socket creation failed");
+	}
+
+	/*
+	** Par defaut le socket est bloquant: si on appelle recv() et qu'il n'y a rien a lire, le programme se met en 
+	pause et attend. Avec 50 clients, un seul client silencieux pourrait bloquer le serveur.
+	** Donc on applique cette methode pour le rendre non-bloquant.
+	*/
+	int socket_nonblock = fcntl(_socket_fd, F_SETFL, O_NONBLOCK);
+	if (socket_nonblock == -1)
+	{
+		perror("fcntl");
+		close(_socket_fd);
+		throw std::runtime_error("socket nonblock failed");
 	}
 
 	/*
@@ -159,15 +173,25 @@ void Server::run()
 					else
 					{
 						_poll_fds[_nfsd].fd = accept_fd;
-						/*
-						** On assigne le pointeur de ce nouveau Client a la bonne case du tableau _clients declaré dans le hpp
-						*/
-						_clients[_nfsd] = new Client(accept_fd);
-						_poll_fds[_nfsd].events = POLLIN;
-						_nfsd++;
-						std::cout
-							<< "client is connected"
-							<< std::endl;
+						int socket_nonblock = fcntl(accept_fd, F_SETFL, O_NONBLOCK);
+						if (socket_nonblock == -1)
+						{
+							perror("fcntl");
+							close(accept_fd);
+						}
+						else
+						{
+							/*
+							** On assigne le pointeur de ce nouveau Client a la bonne case du tableau _clients declaré dans le hpp
+							*/
+							_clients[_nfsd] = new Client(accept_fd);
+							_poll_fds[_nfsd].events = POLLIN;
+							_poll_fds[_nfsd].revents = 0;
+							_nfsd++;
+							std::cout
+								<< "client is connected"
+								<< std::endl;
+						}
 					}
 				}
 				else
