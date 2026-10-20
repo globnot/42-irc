@@ -159,6 +159,10 @@ void Server::run()
 					else
 					{
 						_poll_fds[_nfsd].fd = accept_fd;
+						/*
+						** On assigne le pointeur de ce nouveau Client a la bonne case du tableau _clients declaré dans le hpp
+						*/
+						_clients[_nfsd] = new Client(accept_fd);
 						_poll_fds[_nfsd].events = POLLIN;
 						_nfsd++;
 						std::cout
@@ -178,7 +182,15 @@ void Server::run()
 								<< "client is disconnected"
 								<< std::endl;
 							close(_poll_fds[i].fd);
+							delete _clients[i];
+							/*
+							** Ici on close le _poll_fds du client qui se deconnecte.
+							** Donc on doit resyncroniser le tableau de poll_fds avec celui de _clients
+							** Un tableau ne peut pas avoir de "trou", donc on prends le dernier elements de chaque
+							tableau et on le place a la place de celui qu'on retire.
+							*/
 							_poll_fds[i] = _poll_fds[_nfsd - 1];
+							_clients[i] = _clients[_nfsd - 1];
 							_nfsd--;
 							i--;
 						}
@@ -188,16 +200,36 @@ void Server::run()
 								<< "error: messgage reception failed"
 								<< std::endl;
 							close(_poll_fds[i].fd);
+							delete _clients[i];
 							_poll_fds[i] = _poll_fds[_nfsd - 1];
+							_clients[i] = _clients[_nfsd - 1];
 							_nfsd--;
 							i--;
 						}
 					}
 					if (bytesReceived > 0)
 					{
-						buffer[bytesReceived] = '\0';
-						std::cout
-							<< buffer;
+						/*
+						** Il existe un constructeur de std::string qui prend un pointeur vers des donnees (buffer)
+						et une longueur precise (bytesReceived), et qui construit une chaine contenant exactement les
+						bytesReceived octets recus.
+						** Donc appendToRecvBuffer concatene (append = ajoute a la fin de...) les nouvelles donnees recues.
+						Il construit la chaine entiere avec les buffers recus.
+						** Ensuite on cherche si on a \r\n dans le buffer (ligne suivant et debut de ligne) et on store
+						sa position
+						** On extrait la sous chaine jusqu'a \r\n et on affiche.
+						** On erase ce qu'on vient d'afficher du buffer.
+						*/
+						_clients[i]->appendToRecvBuffer(std::string (buffer, bytesReceived));
+						size_t pos = _clients[i]->getRecvBuffer().find("\r\n");
+						if (pos != std::string::npos)
+						{
+							std::string substr = _clients[i]->getRecvBuffer().substr(0, pos);
+							std::cout
+								<< substr
+								<< std::endl;
+							_clients[i]->getRecvBuffer().erase(0, pos + 2);
+						}
 					}
 				}
 			}
