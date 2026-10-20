@@ -29,6 +29,7 @@ OBJ_DIR		= objs
 
 # Sources
 SRCS		= 	main.cpp \
+				Server.cpp \
 
 # Objects
 OBJS		= $(SRCS:%.cpp=$(OBJ_DIR)/%.o)
