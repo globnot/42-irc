@@ -1,7 +1,7 @@
 #include "Client.hpp"
 #include <string>
 
-Client::Client(int fd) : _fd(fd), _nickname("*"), _username(""), _is_registered(false) {}
+Client::Client(int fd) : _fd(fd), _nickname("*"), _username(""), _is_registered(false), _hasPass(false) {}
 
 Client::~Client(void) {}
 
@@ -23,6 +23,11 @@ std::string	Client::getUsername() const
 bool	Client::isRegistered() const
 {
 	return (_is_registered);
+}
+
+bool	Client::getHasPass() const
+{
+	return (_hasPass);
 }
 
 std::string	&Client::getRecvBuffer()
@@ -48,6 +53,11 @@ void	Client::setUsername(const std::string &user)
 void	Client::setRegistered(bool status)
 {
 	_is_registered = status;
+}
+
+void	Client::setHasPass(bool hasPass)
+{
+	_hasPass = hasPass;
 }
 
 void	Client::appendToRecvBuffer(const std::string &str)

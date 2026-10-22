@@ -20,7 +20,8 @@ SRCS		= 	main.cpp \
 				Server.cpp \
 				Client.cpp \
 				Channel.cpp \
-				Command.cpp
+				Command.cpp \
+				Pass.cpp
 
 # Objects
 OBJS		= $(SRCS:%.cpp=$(OBJ_DIR)/%.o)

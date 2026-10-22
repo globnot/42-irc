@@ -6,6 +6,7 @@
 #include <poll.h>
 #include <string>
 #include <map>
+#include <vector>
 
 #define MAX_CLIENTS 100
 class Client;
@@ -37,6 +38,7 @@ class Server
 		void run();
 
 		void	handleCommand(Client *client, const std::string &rawLine);
+		void	handlePass(Client *client, const std::vector<std::string> &tokens);
 		Channel*	getChannel(const std::string &name);
 		Client*		getClientByNick(const std::string &nick);
 };
