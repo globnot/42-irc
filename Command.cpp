@@ -44,10 +44,8 @@ void	Server::handleCommand(Client *client, const std::string &rawLine)
 	for (size_t i = 0; i < command.length(); ++i)
 		command[i] = std::toupper(command[i]);
 
-	// if (command == "PASS")
-	// {
-	//
-	// }
+	if (command == "PASS")
+		handlePass(client, tokens);
 	// else if (command == "NICK")
 	// 	handleNick(client, tokens);
 }
