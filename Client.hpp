@@ -13,12 +13,14 @@ class Client
 		std::string	getNickname() const;
 		std::string	getUsername() const;
 		bool		isRegistered() const;
+		bool		getHasPass() const;
 		std::string	&getRecvBuffer();
 		std::string	&getSendBuffer();
 
 		void		setNickname(const std::string &nick);
 		void		setUsername(const std::string &user);
 		void		setRegistered(bool status);
+		void		setHasPass(bool hasPass);
 
 		void		appendToRecvBuffer(const std::string &str);
 		void		appendToSendBuffer(const std::string &str);
@@ -28,6 +30,7 @@ class Client
 		std::string	_nickname;
 		std::string	_username;
 		bool		_is_registered;
+		bool		_hasPass;
 		std::string	_recvBuffer;
 		std::string	_sendBuffer;
 
