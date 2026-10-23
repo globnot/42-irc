@@ -48,4 +48,7 @@ void	Server::handleCommand(Client *client, const std::string &rawLine)
 		handlePass(client, tokens);
 	else if (command == "NICK")
 		handleNick(client, tokens);
+	else if (command == "USER")
+		handleUser(client, tokens);
+
 }
