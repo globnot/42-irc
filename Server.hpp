@@ -17,6 +17,7 @@ class Server
 	private:
 		const int _port;
 		const std::string _password;
+		std::string	_name;
 		const int _socket_fd;
 		struct pollfd _poll_fds[MAX_CLIENTS];
 		int _nfsd;
@@ -39,6 +40,7 @@ class Server
 
 		void	handleCommand(Client *client, const std::string &rawLine);
 		void	handlePass(Client *client, const std::vector<std::string> &tokens);
+		void	handleNick(Client *client, const std::vector<std::string> &tokens);
 		Channel*	getChannel(const std::string &name);
 		Client*		getClientByNick(const std::string &nick);
 };

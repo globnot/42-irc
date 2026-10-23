@@ -11,6 +11,7 @@
 Server::Server(int port, const std::string &password) :
 	_port(port),
 	_password(password),
+	_name("ft_irc"),
 	/*
 	** Creer un socket TCP (une prise (relie a rien pour l'instant) capable d'envoyer/recevoir des donnees).
 	** AF_INET : on veut une adresse IPv4.
