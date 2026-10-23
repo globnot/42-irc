@@ -22,7 +22,8 @@ SRCS		= 	main.cpp \
 				Channel.cpp \
 				Command.cpp \
 				Pass.cpp \
-				Nick.cpp
+				Nick.cpp \
+				User.cpp
 
 # Objects
 OBJS		= $(SRCS:%.cpp=$(OBJ_DIR)/%.o)
