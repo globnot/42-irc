@@ -41,6 +41,8 @@ class Server
 		void	handleCommand(Client *client, const std::string &rawLine);
 		void	handlePass(Client *client, const std::vector<std::string> &tokens);
 		void	handleNick(Client *client, const std::vector<std::string> &tokens);
+		void	handleUser(Client *client, const std::vector<std::string> &tokens);
+		void	checkRegistration(Client *client);
 		Channel*	getChannel(const std::string &name);
 		Client*		getClientByNick(const std::string &nick);
 };
