@@ -7,6 +7,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <csignal>
 
 Server::Server(int port, const std::string &password) :
 	_port(port),
@@ -94,6 +95,14 @@ Server::~Server()
 void Server::run()
 {
 	/*
+	** Ignorer le signal SIGPIPE de facon globale :
+	** SIGPIPE = signal envoye par le systeme quand une tentative d'ecriture (send()) echoue,
+	** par exemple sur une connexion qu'un client a fermee. Par defaut, il tue le programme.
+	** Avec SIG_IGN, send() retourne simplement -1 au lieu de tuer le serveur.
+	*/
+	std::signal(SIGPIPE, SIG_IGN);
+
+	/*
 	** poll() et le tableau poll_fds : surveiller plusieurs clients sans bloquer.
 	** poll() permet de surveiller plusieurs fd avec un seul appel, un seul thread, sans avoir a tester chacun un par un.
 	Chaque fd surveillé est representé par une fiche struct pollfd avec 3 champs :
@@ -149,6 +158,25 @@ void Server::run()
 	*/
 	while (true)
 	{
+		/*
+		** Je mets a jour les events de tous les clients connectés avant poll() (le mise en attente) :
+		a POLLIN si il n'y a pas de messages en attente sinon a POLLIN | POLLOUT
+		** POLLIN dans events = "je demande POLLIN dans events (est ce qu'il y a qqch a lire) ; poll() me repond POLLIN dans revents quand c'est vrai".
+		** POLLOUT dans events = "(seulement si mon _sendBuffer contient qqch) je demande si je peux envoyer maintenant; poll() me repond POLLOUT dans revents quand le socket est pret a recevoir mes donnees".
+		** - Moi : j'écris events (ce que je veux surveiller) avant l'appel à poll().
+   		** - poll() : il écrit revents (ce qui s'est passé) pendant l'appel, puis me rend la main.
+  		** - Moi : je lis revents après, dans mon for, pour décider quoi faire (recv(), send(), accept()).		
+		** - POLLIN : tu veux toujours savoir si un client parle, il peut arriver à tout moment.
+  		** - POLLOUT : tu n'as besoin de savoir « puis-je envoyer ? » que quand tu as quelque chose à envoyer. Sinon la question n'a pas d'intérêt, et le serveur tournerait à vide.
+		*/
+		for (int i = 1; i < _nfsd; i++)
+		{
+			_poll_fds[i].events = POLLIN;
+			if (!_clients[i]->getSendBuffer().empty())
+			{
+				_poll_fds[i].events = POLLIN | POLLOUT;
+			}
+		}
 		int fds_ready = poll(_poll_fds, _nfsd, -1);
 		if (fds_ready == -1)
 		{
@@ -221,6 +249,8 @@ void Server::run()
 							_clients[i] = _clients[_nfsd - 1];
 							_nfsd--;
 							i--;
+
+							continue;
 						}
 						else
 						{
@@ -233,6 +263,14 @@ void Server::run()
 							_clients[i] = _clients[_nfsd - 1];
 							_nfsd--;
 							i--;
+							/*
+							** continue : on passe directement au client suivant du for.
+							** Le client i vient d'être supprimé : le slot i contient maintenant l'ancien dernier client
+							(ou n'existe plus si c'était le dernier). On ne doit plus utiliser _clients[i] dans ce tour
+							(le POLLOUT plus bas lirait un pointeur déjà delete, ou traiterait deux fois le client déplacé).
+							** i-- puis le i++ du for : on repasse sur le slot i au prochain tour pour traiter le client déplacé.
+							*/
+							continue;
 						}
 					}
 					if (bytesReceived > 0)
@@ -258,6 +296,27 @@ void Server::run()
 							_clients[i]->getRecvBuffer().erase(0, pos + 2);
 						}
 					}
+				}
+			}
+			/*
+  			** POLLOUT dans revents : le socket de ce client est prêt à recevoir des données.
+  			** On envoie alors ce qui attend dans son _sendBuffer (réponses du serveur, messages relayés).
+  			** send() retourne le nombre d'octets réellement partis. Ça peut être moins que demandé
+  			si le buffer d'envoi du système est presque plein : le reste ne doit pas être perdu.
+  			** Donc on efface du _sendBuffer seulement les octets partis (erase(0, send_ret)) : ce qui
+  			n'est pas parti sera renvoyé au prochain tour, tant que POLLOUT reste demandé.
+  			** Si send() retourne -1, c'est une erreur : on n'efface rien (-1 ne peut pas servir de taille).
+  			*/
+			if (_poll_fds[i].revents & POLLOUT)
+			{
+				ssize_t send_ret = send(_poll_fds[i].fd, _clients[i]->getSendBuffer().c_str(), _clients[i]->getSendBuffer().length(), 0);
+				if (send_ret == -1)
+				{
+					perror("send");
+				}
+				else
+				{
+					_clients[i]->getSendBuffer().erase(0, send_ret);
 				}
 			}
 		}
