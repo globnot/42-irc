@@ -3,6 +3,7 @@
 #include "Channel.hpp"
 #include <vector>
 #include <sstream>
+#include <sys/socket.h>
 
 static std::vector<std::string>	splitString(const std::string &str)
 {
@@ -44,11 +45,16 @@ void	Server::handleCommand(Client *client, const std::string &rawLine)
 	for (size_t i = 0; i < command.length(); ++i)
 		command[i] = std::toupper(command[i]);
 
-	if (command == "PASS")
+	if (command == "CAP")
+	{
+		std::string	response = ":" + _name + " CAP * LS :\r\n";
+		send(client->getFd(), response.c_str(), response.length(), 0);
+		return;
+	}
+	else if (command == "PASS")
 		handlePass(client, tokens);
 	else if (command == "NICK")
 		handleNick(client, tokens);
 	else if (command == "USER")
 		handleUser(client, tokens);
-
 }

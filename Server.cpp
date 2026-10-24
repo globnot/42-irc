@@ -19,8 +19,11 @@ Server::Server(int port, const std::string &password) :
 	** 0 : laisse le systeme choisir automatiquement le protocole par defaut (TCP ici).
 	** Retour : un fd representant le socket.
 	*/
-	_socket_fd(socket(AF_INET, SOCK_STREAM, 0))
+	_socket_fd(socket(AF_INET, SOCK_STREAM, 0)),
+	_nfsd(0)
 {
+	for (int i = 0; i < MAX_CLIENTS; ++i)
+		_clients[i] = NULL;
 	if (_socket_fd == -1)
 	{
 		perror("socket");
