@@ -12,7 +12,7 @@ void	Server::handleNick(Client *client, const std::vector<std::string> &tokens)
 		return ;
 	}
 	std::string	newNick = tokens[1];
-	for (int i = 0; i < _nfsd; ++i)
+	for (int i = 0; i < MAX_CLIENTS; ++i)
 	{
 		if (_clients[i] != NULL && _clients[i]->getNickname() == newNick)
 		{
