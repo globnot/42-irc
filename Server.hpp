@@ -31,6 +31,7 @@ class Server
 
 		Server(const Server &src);
 		Server &operator=(const Server &src);
+		void removeClient(int i);
 
 	public:
 		Server(int port, const std::string &password);
