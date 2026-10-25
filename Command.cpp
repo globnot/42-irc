@@ -57,4 +57,6 @@ void	Server::handleCommand(Client *client, const std::string &rawLine)
 		handleNick(client, tokens);
 	else if (command == "USER")
 		handleUser(client, tokens);
+	else if (command == "PING")
+		handlePing(client, tokens);
 }
