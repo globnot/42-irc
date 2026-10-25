@@ -23,6 +23,7 @@ class Channel
 		void	addOperator(Client *client);
 		void	removeOperator(int fd);
 		bool	isOperator(Client *client) const;
+		const std::map<int, Client*>	 &getMembers() const;
 
 		void	broadcast(const std::string &message, Client *sender = NULL);
 		size_t	getMemberCount() const;

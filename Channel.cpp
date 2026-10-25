@@ -67,6 +67,11 @@ bool	Channel::isOperator(Client *client) const
 	return (_operators.find(client->getFd()) != _operators.end());
 }
 
+const std::map<int, Client*> &Channel::getMembers() const
+{
+	return (_members);
+}
+
 void	Channel::broadcast(const std::string &message, Client *sender)
 {
 	for (std::map<int, Client*>::iterator it = _members.begin(); it != _members.end(); ++it)

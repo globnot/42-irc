@@ -59,4 +59,6 @@ void	Server::handleCommand(Client *client, const std::string &rawLine)
 		handleUser(client, tokens);
 	else if (command == "PING")
 		handlePing(client, tokens);
+	else if (command == "JOIN")
+		handleJoin(client, tokens);
 }
