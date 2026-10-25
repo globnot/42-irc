@@ -1,4 +1,5 @@
 #include "Server.hpp"
+#include "Channel.hpp"
 
 #include <cstdio>
 #include <iostream>
@@ -322,6 +323,11 @@ tableau et on le place a la place de celui qu'on retire.
 */
 void Server::removeClient(int i)
 {
+	std::map<std::string, Channel*>::iterator it;
+	for (it = _channels.begin(); it != _channels.end(); it++)
+	{
+		it->second->removeMember(_poll_fds[i].fd);
+	}
 	close(_poll_fds[i].fd);
 	delete _clients[i];
 	_poll_fds[i] = _poll_fds[_nfsd - 1];
