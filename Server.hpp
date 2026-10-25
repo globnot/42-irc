@@ -43,6 +43,7 @@ class Server
 		void	handleNick(Client *client, const std::vector<std::string> &tokens);
 		void	handleUser(Client *client, const std::vector<std::string> &tokens);
 		void	checkRegistration(Client *client);
+		void	handlePing(Client *client, const std::vector<std::string> &tokens);
 		Channel*	getChannel(const std::string &name);
 		Client*		getClientByNick(const std::string &nick);
 };
