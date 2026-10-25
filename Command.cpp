@@ -48,7 +48,7 @@ void	Server::handleCommand(Client *client, const std::string &rawLine)
 	if (command == "CAP")
 	{
 		std::string	response = ":" + _name + " CAP * LS :\r\n";
-		send(client->getFd(), response.c_str(), response.length(), 0);
+		client->appendToSendBuffer(response);
 		return;
 	}
 	else if (command == "PASS")

@@ -14,5 +14,5 @@ void	Server::handlePing(Client *client, const std::vector<std::string> &tokens)
 	{
 		response = "PONG " + _name + "\r\n";
 	}
-	send(client->getFd(), response.c_str(), response.length(), 0);
+	client->appendToSendBuffer(response);
 }

@@ -8,14 +8,14 @@ void	Server::handleUser(Client *client, const std::vector<std::string> &tokens)
 	if (client->isRegistered())
 	{
 		std::string err = ":" + _name + " 462 " + (client->getNickname().empty() ? "*" : client->getNickname()) + " :Unauthorized command (already registered)\r\n";
-		send(client->getFd(), err.c_str(), err.length(), 0);
+		client->appendToSendBuffer(err);
 		return ;
 	}
 	
 	if (tokens.size() < 5)
 	{
 		std::string err = ":" + _name + " 461 * USER :Not enough parameters\r\n";
-		send(client->getFd(), err.c_str(), err.length(), 0);
+		client->appendToSendBuffer(err);
 		return ;
 	}
 
@@ -34,7 +34,7 @@ void	Server::checkRegistration(Client *client)
 		client->setRegistered(true);
 
 		std::string welcome = ":" + _name + " 001 " + client->getNickname() + " :Welcome to the FT_IRC Network, " + client->getNickname() + "\r\n";
-		send(client->getFd(), welcome.c_str(), welcome.length(), 0);
+		client->appendToSendBuffer(welcome);
 
 		std::cout << "Client " << client->getFd() << " is now fully registered !" << std::endl;
 	}
