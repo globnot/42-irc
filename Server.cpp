@@ -237,31 +237,7 @@ void Server::run()
 							std::cout
 								<< "client is disconnected"
 								<< std::endl;
-							close(_poll_fds[i].fd);
-							delete _clients[i];
-							/*
-							** Ici on close le _poll_fds du client qui se deconnecte.
-							** Donc on doit resyncroniser le tableau de poll_fds avec celui de _clients
-							** Un tableau ne peut pas avoir de "trou", donc on prends le dernier elements de chaque
-							tableau et on le place a la place de celui qu'on retire.
-							*/
-							_poll_fds[i] = _poll_fds[_nfsd - 1];
-							_clients[i] = _clients[_nfsd - 1];
-							_nfsd--;
-							i--;
-
-							continue;
-						}
-						else
-						{
-							std::cout
-								<< "error: messgage reception failed"
-								<< std::endl;
-							close(_poll_fds[i].fd);
-							delete _clients[i];
-							_poll_fds[i] = _poll_fds[_nfsd - 1];
-							_clients[i] = _clients[_nfsd - 1];
-							_nfsd--;
+							removeClient(i);
 							i--;
 							/*
 							** continue : on passe directement au client suivant du for.
@@ -270,6 +246,15 @@ void Server::run()
 							(le POLLOUT plus bas lirait un pointeur déjà delete, ou traiterait deux fois le client déplacé).
 							** i-- puis le i++ du for : on repasse sur le slot i au prochain tour pour traiter le client déplacé.
 							*/
+							continue;
+						}
+						else
+						{
+							std::cout
+								<< "error: messgage reception failed"
+								<< std::endl;
+							removeClient(i);
+							i--;
 							continue;
 						}
 					}
@@ -313,6 +298,12 @@ void Server::run()
 				if (send_ret == -1)
 				{
 					perror("send");
+					std::cout
+						<< "error: send failed"
+						<< std::endl;
+					removeClient(i);
+					i--;
+					continue;
 				}
 				else
 				{
@@ -321,4 +312,19 @@ void Server::run()
 			}
 		}
 	}
+}
+
+/*
+** Ici on close le _poll_fds du client qui se deconnecte.
+** Donc on doit resyncroniser le tableau de poll_fds avec celui de _clients
+** Un tableau ne peut pas avoir de "trou", donc on prends le dernier elements de chaque
+tableau et on le place a la place de celui qu'on retire.
+*/
+void Server::removeClient(int i)
+{
+	close(_poll_fds[i].fd);
+	delete _clients[i];
+	_poll_fds[i] = _poll_fds[_nfsd - 1];
+	_clients[i] = _clients[_nfsd - 1];
+	_nfsd--;
 }
