@@ -186,6 +186,32 @@ void Server::run()
 		}
 		for (int i = 0; i < _nfsd; i++)
 		{
+			/*
+			** POLLERR / POLLHUP / POLLNVAL : poll() les met dans revents même si on ne les a pas demandés.
+			** POLLERR = erreur sur le socket, POLLHUP = l'autre côté a raccroché, POLLNVAL = fd invalide.
+			** On ne traite que s'il n'y a PAS POLLIN : si POLLIN est là, le client a peut-être envoyé une
+			dernière commande avant de partir. Le recv() plus bas la lira, puis renverra 0 ou -1, et le
+			client sera retiré par ces branches.
+			** i == 0 : c'est le socket d'écoute, pas un client. On ne peut pas le retirer : le serveur ne
+			peut plus accepter personne, donc on arrête avec une exception (attrapée dans main).
+			** Sinon : on retire le client, puis i-- et continue (le slot i contient maintenant un autre client).
+			*/
+			if ((_poll_fds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) && !(_poll_fds[i].revents & POLLIN))
+			{
+				if (i == 0)
+				{
+					throw std::runtime_error("poll error on socket");
+				}
+				else
+				{
+					std::cout
+						<< "client disconnected (poll error)"
+						<< std::endl;
+					removeClient(i);
+					i--;
+					continue;
+				}
+			}
 			if (_poll_fds[i].revents & POLLIN)
 			{
 				if (i == 0)
