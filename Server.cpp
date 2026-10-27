@@ -29,6 +29,13 @@ Server::Server(int port, const std::string &password) :
 	if (_socket_fd == -1)
 	{
 		perror("socket");
+		/*
+		** std::runtime_error est une classe de la lib standard faite pour reprensenter une erreur lors de l'execution du programme.
+		On l'utilise ici car on n'a pas notre propre classe d'exception custom.
+		** Elle transorte un message (jusqu'au try catch du main).
+		** C'est "throw" qui déclanche cela.
+		** Consequence : arret du programme.
+		*/
 		throw std::runtime_error("socket creation failed");
 	}
 
