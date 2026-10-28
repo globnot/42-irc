@@ -10,6 +10,18 @@
 #include <fcntl.h>
 #include <csignal>
 
+/*
+** sig_atomic_t= un type d'entier prevu pour les signaux. Garanti que l'ecriture se fait d'un seul coup.
+** volatile = dit au compilo : cette variable peut changer sans que mon code l'ait modifié, donc relis la a chaque fois.
+*/
+volatile sig_atomic_t g_sigInt = 0;
+
+static void handlerSigInt(int signum)
+{
+	(void) signum;
+	g_sigInt = 1;
+}
+
 Server::Server(int port, const std::string &password) :
 	_port(port),
 	_password(password),
@@ -102,6 +114,8 @@ Server::~Server()
 
 void Server::run()
 {
+	std::signal(SIGINT, handlerSigInt);
+
 	/*
 	** Ignorer le signal SIGPIPE de facon globale :
 	** SIGPIPE = signal envoye par le systeme quand une tentative d'ecriture (send()) echoue,
@@ -164,7 +178,7 @@ void Server::run()
 	valeur positive : des donnees ont bien ete recues. bytesReceived indique le nombre d'octets. On ajoute le caractere nul
 	et on affiche le buffer
 	*/
-	while (true)
+	while (g_sigInt == 0)
 	{
 		/*
 		** Je mets a jour les events de tous les clients connectés avant poll() (le mise en attente) :
@@ -188,6 +202,10 @@ void Server::run()
 		int fds_ready = poll(_poll_fds, _nfsd, -1);
 		if (fds_ready == -1)
 		{
+			if (g_sigInt != 0)
+			{
+				continue;
+			}
 			perror("poll");
 			throw std::runtime_error("poll failed");
 		}
