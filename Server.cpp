@@ -109,6 +109,18 @@ Server::Server(int port, const std::string &password) :
 
 Server::~Server()
 {
+	std::map<std::string, Channel*>::iterator it;
+	for (it = _channels.begin(); it != _channels.end();)
+	{
+		delete it->second;
+		it++;
+	}
+	_channels.clear();
+	for (int i = 1; i < _nfsd; i++)
+	{
+		close(_poll_fds[i].fd);
+		delete _clients[i];
+	}
 	close(_socket_fd);
 }
 
