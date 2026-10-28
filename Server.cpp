@@ -356,14 +356,32 @@ tableau et on le place a la place de celui qu'on retire.
 */
 void Server::removeClient(int i)
 {
+	/*
+	** Une map est un dictionnaire dans lequel on range des valeurs que l'on peut retrouver par une clé.
+	** std::string = la clé (ici le nom du channel).
+	** Channel* = la valeur (ici un pointeur vers l'objet Channel).
+	** iterator est un type defini a l'interieur de la classe map auquel on accede avec :: ;
+	C'est un petit objet qui désigne un élément de la map, comme un doigt posé sur une ligne de registre.
+	Utile ici car une map n'a pas de "case" contigue en memoire comme un tableau.
+	*/
 	std::map<std::string, Channel*>::iterator it;
-	for (it = _channels.begin(); it != _channels.end(); it++)
+	for (it = _channels.begin(); it != _channels.end();)
 	{
 		it->second->removeMember(_poll_fds[i].fd);
+		if (it->second->getMemberCount() == 0)
+		{
+			delete it->second;
+			_channels.erase(it++);
+		}
+		else
+		{
+			it++;
+		}
 	}
 	close(_poll_fds[i].fd);
 	delete _clients[i];
 	_poll_fds[i] = _poll_fds[_nfsd - 1];
 	_clients[i] = _clients[_nfsd - 1];
 	_nfsd--;
+	_clients[_nfsd] = NULL;
 }
