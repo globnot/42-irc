@@ -1,5 +1,6 @@
 #include "Server.hpp"
 #include "Channel.hpp"
+#include "Client.hpp"
 
 #include <cstdio>
 #include <iostream>
@@ -36,8 +37,6 @@ Server::Server(int port, const std::string &password) :
 	_socket_fd(socket(AF_INET, SOCK_STREAM, 0)),
 	_nfsd(0)
 {
-	for (int i = 0; i < MAX_CLIENTS; ++i)
-		_clients[i] = NULL;
 	if (_socket_fd == -1)
 	{
 		perror("socket");
@@ -109,17 +108,19 @@ Server::Server(int port, const std::string &password) :
 
 Server::~Server()
 {
-	std::map<std::string, Channel*>::iterator it;
-	for (it = _channels.begin(); it != _channels.end();)
+	std::map<std::string, Channel*>::iterator itChannel;
+	for (itChannel = _channels.begin(); itChannel != _channels.end();)
 	{
-		delete it->second;
-		it++;
+		delete itChannel->second;
+		itChannel++;
 	}
 	_channels.clear();
-	for (int i = 1; i < _nfsd; i++)
+	std::map<int, Client*>::iterator itClient;
+	for (itClient = _clients.begin(); itClient != _clients.end();)
 	{
-		close(_poll_fds[i].fd);
-		delete _clients[i];
+		close(itClient->first);
+		delete itClient->second;
+		itClient++;
 	}
 	close(_socket_fd);
 }
@@ -182,7 +183,7 @@ void Server::run()
 	fait & POLLIN)
 	** CAS 1, i == 0 (dont i == socket d'ecoute) alors une nouvelle connexion attend d'etre acceptée.
 	Si le tableau est plein (nfsd >= MAX_CLIENTS) : refus.
-	Sinon il est range dans la premiere case libre et nfsd est incrémenté.
+	Sinon il est range dans la premiere case libre, il est ajouté a map et nfsd est incrémenté.
 	** CAS 2, i != 0
 	recv() lit les donnees sur ce client precis, dans buffer. Son retour a 3 significations possibles :
 	0 : le client a fermé proprement le connextion.
@@ -206,7 +207,7 @@ void Server::run()
 		for (int i = 1; i < _nfsd; i++)
 		{
 			_poll_fds[i].events = POLLIN;
-			if (!_clients[i]->getSendBuffer().empty())
+			if (!getClient(_poll_fds[i].fd)->getSendBuffer().empty())
 			{
 				_poll_fds[i].events = POLLIN | POLLOUT;
 			}
@@ -278,9 +279,9 @@ void Server::run()
 						else
 						{
 							/*
-							** On assigne le pointeur de ce nouveau Client a la bonne case du tableau _clients declaré dans le hpp
+							** On cree le Client et on le range dans le map _clients, avec son fd comme clé.
 							*/
-							_clients[_nfsd] = new Client(accept_fd);
+							_clients[accept_fd] = new Client(accept_fd);
 							_poll_fds[_nfsd].events = POLLIN;
 							_poll_fds[_nfsd].revents = 0;
 							_nfsd++;
@@ -335,14 +336,14 @@ void Server::run()
 						** On extrait la sous chaine jusqu'a \r\n et on affiche.
 						** On erase ce qu'on vient d'afficher du buffer.
 						*/
-						_clients[i]->appendToRecvBuffer(std::string (buffer, bytesReceived));
+						getClient(_poll_fds[i].fd)->appendToRecvBuffer(std::string (buffer, bytesReceived));
 						size_t pos;
-						while ((pos = _clients[i]->getRecvBuffer().find("\r\n")) != std::string::npos)
+						while ((pos = getClient(_poll_fds[i].fd)->getRecvBuffer().find("\r\n")) != std::string::npos)
 						{
-							std::string substr = _clients[i]->getRecvBuffer().substr(0, pos);
+							std::string substr = getClient(_poll_fds[i].fd)->getRecvBuffer().substr(0, pos);
 							std::cout << "Command received: " << substr << std::endl;
-							handleCommand(_clients[i], substr);
-							_clients[i]->getRecvBuffer().erase(0, pos + 2);
+							handleCommand(getClient(_poll_fds[i].fd), substr);
+							getClient(_poll_fds[i].fd)->getRecvBuffer().erase(0, pos + 2);
 						}
 					}
 				}
@@ -358,7 +359,7 @@ void Server::run()
   			*/
 			if (_poll_fds[i].revents & POLLOUT)
 			{
-				ssize_t send_ret = send(_poll_fds[i].fd, _clients[i]->getSendBuffer().c_str(), _clients[i]->getSendBuffer().length(), 0);
+				ssize_t send_ret = send(_poll_fds[i].fd, getClient(_poll_fds[i].fd)->getSendBuffer().c_str(), getClient(_poll_fds[i].fd)->getSendBuffer().length(), 0);
 				if (send_ret == -1)
 				{
 					perror("send");
@@ -371,28 +372,42 @@ void Server::run()
 				}
 				else
 				{
-					_clients[i]->getSendBuffer().erase(0, send_ret);
+					getClient(_poll_fds[i].fd)->getSendBuffer().erase(0, send_ret);
 				}
 			}
 		}
 	}
 }
 
+Client* Server::getClient(int fd)
+{
+	/*
+	** Retourne le Client dont le fd vaut fd, ou NULL s'il n'existe pas.
+	** _clients est une map (fd -> Client*) : find(fd) renvoie un itérateur posé sur l'élément trouvé,
+	ou _clients.end() (juste après le dernier élément) si la clé n'existe pas.
+	** On utilise find() plutôt que _clients[fd] : operator[] crée une entrée NULL quand la clé est absente,
+	ce qui fausserait la map sans que rien ne le signale.
+	** it->second est la valeur de l'élément (le Client*), it->first serait la clé (le fd).
+	*/
+	std::map<int, Client*>::iterator it = _clients.find(fd);
+	if (it == _clients.end())
+		return (NULL);
+	return (it->second);
+}
+
 /*
-** Ici on close le _poll_fds du client qui se deconnecte.
-** Donc on doit resyncroniser le tableau de poll_fds avec celui de _clients
-** Un tableau ne peut pas avoir de "trou", donc on prends le dernier elements de chaque
-tableau et on le place a la place de celui qu'on retire.
+** On parcourt tous les channels : on y retire le client, et on supprime ceux qui deviennent vides.
+** erase(it++) : on avance l'itérateur avant de supprimer, sinon il serait invalidé.
 */
 void Server::removeClient(int i)
 {
 	/*
-	** Une map est un dictionnaire dans lequel on range des valeurs que l'on peut retrouver par une clé.
-	** std::string = la clé (ici le nom du channel).
-	** Channel* = la valeur (ici un pointeur vers l'objet Channel).
-	** iterator est un type defini a l'interieur de la classe map auquel on accede avec :: ;
-	C'est un petit objet qui désigne un élément de la map, comme un doigt posé sur une ligne de registre.
-	Utile ici car une map n'a pas de "case" contigue en memoire comme un tableau.
+	** Retire le client du slot i :
+	** 1. on le retire de tous les channels (et on supprime ceux qui deviennent vides) ;
+	** 2. on libère l'objet Client, on retire sa clé de la map _clients, puis on ferme son fd ;
+	** 3. on comble le trou de _poll_fds en y plaçant la dernière case (un tableau ne peut pas avoir de
+	trou) et on décrémente _nfsd.
+	** On sauvegarde le fd AVANT l'échange : après, _poll_fds[i].fd est celui d'un autre client.
 	*/
 	std::map<std::string, Channel*>::iterator it;
 	for (it = _channels.begin(); it != _channels.end();)
@@ -408,10 +423,10 @@ void Server::removeClient(int i)
 			it++;
 		}
 	}
-	close(_poll_fds[i].fd);
-	delete _clients[i];
+	int fd_client = _poll_fds[i].fd;
+	delete getClient(fd_client);
+	_clients.erase(fd_client);
+	close(fd_client);
 	_poll_fds[i] = _poll_fds[_nfsd - 1];
-	_clients[i] = _clients[_nfsd - 1];
 	_nfsd--;
-	_clients[_nfsd] = NULL;
 }

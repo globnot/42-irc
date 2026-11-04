@@ -12,14 +12,11 @@ void	Server::handleNick(Client *client, const std::vector<std::string> &tokens)
 		return ;
 	}
 	std::string	newNick = tokens[1];
-	for (int i = 0; i < MAX_CLIENTS; ++i)
+	if (getClientByNick(newNick))
 	{
-		if (_clients[i] != NULL && _clients[i]->getNickname() == newNick)
-		{
-			std::string err = ":" + _name + " 433 * " + newNick + " :Nickname is already in use\r\n";
-			client->appendToSendBuffer(err);
-			return;
-		}
+		std::string err = ":" + _name + " 433 * " + newNick + " :Nickname is already in use\r\n";
+		client->appendToSendBuffer(err);
+		return;
 	}
 	client->setNickname(newNick);
 	std::cout << "Client " << client->getFd() << " registered nickname: " << newNick << std::endl;
