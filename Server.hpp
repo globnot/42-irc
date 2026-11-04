@@ -22,16 +22,17 @@ class Server
 		struct pollfd _poll_fds[MAX_CLIENTS];
 		int _nfsd;
 		/*
-		** Tableau de pointeurs vers des objets Client
-		** Ce tableau et _poll_fds doivent toujours être syncronisés au même indice pour le même client :
-		_poll_fds[2].fd == 5 alors _clients[2]->getFd() == 5
+		** Les clients connectes, rangés par leur fd : _clients[5] est le Client dont le fd vaut 5.
+		** Contrairement a _poll_fds, il n'y a pas d'ordre ni d'indice a syncroniser :
+		pour retrouver le client du slot i de _poll_fds, on cherche la clé _poll_fds[i].fd.
 		*/
-		Client *_clients[MAX_CLIENTS];
+		std::map<int, Client*> _clients;
 		std::map<std::string, Channel*>	_channels;
 
 		Server(const Server &src);
 		Server &operator=(const Server &src);
 		void removeClient(int i);
+		Client* getClient(int fd);
 
 	public:
 		Server(int port, const std::string &password);
