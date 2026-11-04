@@ -18,10 +18,12 @@ static std::vector<std::string>	splitString(const std::string &str)
 
 Client*	Server::getClientByNick(const std::string &nick)
 {
-	for (int i = 1; i < _nfsd; i++)
+	std::map<int, Client*>::iterator it;
+	for (it = _clients.begin(); it != _clients.end();)
 	{
-		if (_clients[i] && _clients[i]->getNickname() == nick)
-			return _clients[i];
+		if (it->second->getNickname() == nick)
+			return (it->second);
+		it++;
 	}
 	return NULL;
 }
