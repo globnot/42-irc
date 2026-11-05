@@ -31,4 +31,5 @@ void	Server::handlePass(Client *client, const std::vector<std::string> &tokens)
 	}
 	client->setHasPass(true);
 	std::cout << "[Client " << client->getFd() << "] PASS accepted." << std::endl;
+	checkRegistration(client);
 }

@@ -29,11 +29,14 @@ void	Server::checkRegistration(Client *client)
 {
 	bool	passValid = _password.empty() || client->getHasPass();
 
-	if (!client->isRegistered() && !client->getNickname().empty() && !client->getUsername().empty() && passValid)
+	if (!client->isRegistered() && client->getNickname() != "*" && !client->getUsername().empty() && passValid)
 	{
 		client->setRegistered(true);
 
 		std::string welcome = ":" + _name + " 001 " + client->getNickname() + " :Welcome to the FT_IRC Network, " + client->getNickname() + "\r\n";
+		welcome += ":" + _name + " 002 " + client->getNickname() + " :Your host is " + _name + ", running version 1.0\r\n";
+		welcome += ":" + _name + " 003 " + client->getNickname() + " :This server was created 2026-11-5\r\n";
+		welcome += ":" + _name + " 004 " + client->getNickname() + " " + _name + " 1.0 o o\r\n";
 		client->appendToSendBuffer(welcome);
 
 		std::cout << "Client " << client->getFd() << " is now fully registered !" << std::endl;
