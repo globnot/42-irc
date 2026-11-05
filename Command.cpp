@@ -62,4 +62,6 @@ void	Server::handleCommand(Client *client, const std::string &rawLine)
 		handlePing(client, tokens);
 	else if (command == "JOIN")
 		handleJoin(client, tokens);
+	else if (command == "PRIVMSG")
+		handlePrivMsg(client, tokens);
 }
