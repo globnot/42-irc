@@ -38,7 +38,6 @@ Channel* Server::getChannel(const std::string &name)
 
 void	Server::handleCommand(Client *client, const std::string &rawLine)
 {
-	(void)client;
 	std::vector<std::string>	tokens = splitString(rawLine);
 	if (tokens.empty())
 		return ;

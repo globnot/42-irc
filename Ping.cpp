@@ -8,11 +8,11 @@ void	Server::handlePing(Client *client, const std::vector<std::string> &tokens)
 	
 	if (tokens.size() > 1)
 	{
-		response = "PONG " + tokens[1] + "\r\n";
+		response = ":" + _name + " PONG " + _name + " " + tokens[1] + "\r\n";
 	}
 	else
 	{
-		response = "PONG " + _name + "\r\n";
+		response = ":" + _name + " PONG " + _name + " :" + _name + "\r\n";
 	}
 	client->appendToSendBuffer(response);
 }

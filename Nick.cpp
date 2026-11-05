@@ -20,4 +20,5 @@ void	Server::handleNick(Client *client, const std::vector<std::string> &tokens)
 	}
 	client->setNickname(newNick);
 	std::cout << "Client " << client->getFd() << " registered nickname: " << newNick << std::endl;
+	checkRegistration(client);
 }
