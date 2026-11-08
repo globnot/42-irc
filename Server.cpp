@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <csignal>
+#include <arpa/inet.h>
 
 /*
 ** sig_atomic_t= un type d'entier prevu pour les signaux. Garanti que l'ecriture se fait d'un seul coup.
@@ -269,6 +270,7 @@ void Server::run()
 					}
 					else
 					{
+						std::string clientIp = inet_ntoa(client_addr.sin_addr);
 						_poll_fds[_nfsd].fd = accept_fd;
 						int socket_nonblock = fcntl(accept_fd, F_SETFL, O_NONBLOCK);
 						if (socket_nonblock == -1)
@@ -281,7 +283,9 @@ void Server::run()
 							/*
 							** On cree le Client et on le range dans le map _clients, avec son fd comme clé.
 							*/
-							_clients[accept_fd] = new Client(accept_fd);
+							Client *newClient = new Client(accept_fd);
+							newClient->setHostname(clientIp);
+							_clients[accept_fd] = newClient;
 							_poll_fds[_nfsd].events = POLLIN;
 							_poll_fds[_nfsd].revents = 0;
 							_nfsd++;
@@ -345,7 +349,7 @@ void Server::run()
 							handleCommand(getClient(_poll_fds[i].fd), substr);
 							getClient(_poll_fds[i].fd)->getRecvBuffer().erase(0, pos + 2);
 						}
-					}
+                    }
 				}
 			}
 			/*
@@ -429,4 +433,18 @@ void Server::removeClient(int i)
 	close(fd_client);
 	_poll_fds[i] = _poll_fds[_nfsd - 1];
 	_nfsd--;
+}
+
+std::vector<Channel*> Server::getChannelsForClient(Client *client)
+{
+	std::vector<Channel*> clientChannels;
+
+	for (std::map<std::string, Channel*>::iterator it = _channels.begin(); it != _channels.end(); ++it)
+	{
+		if (it->second->hasMember(client))
+		{
+			clientChannels.push_back(it->second);
+		}
+	}
+	return (clientChannels);
 }

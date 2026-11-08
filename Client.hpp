@@ -12,6 +12,7 @@ class Client
 		int			getFd() const;
 		std::string	getNickname() const;
 		std::string	getUsername() const;
+		std::string	getHostname() const;
 		bool		isRegistered() const;
 		bool		getHasPass() const;
 		std::string	&getRecvBuffer();
@@ -19,6 +20,7 @@ class Client
 
 		void		setNickname(const std::string &nick);
 		void		setUsername(const std::string &user);
+		void		setHostname(const std::string &hostname);
 		void		setRegistered(bool status);
 		void		setHasPass(bool hasPass);
 
@@ -29,6 +31,7 @@ class Client
 		int			_fd;
 		std::string	_nickname;
 		std::string	_username;
+		std::string	_hostname;
 		bool		_is_registered;
 		bool		_hasPass;
 		std::string	_recvBuffer;

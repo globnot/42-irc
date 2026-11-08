@@ -33,6 +33,8 @@ class Server
 		Server &operator=(const Server &src);
 		void removeClient(int i);
 		Client* getClient(int fd);
+		std::vector<Channel*> getChannelsForClient(Client *client);
+		std::string toLower(const std::string &str) const;
 
 	public:
 		Server(int port, const std::string &password);
