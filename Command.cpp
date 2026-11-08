@@ -8,22 +8,49 @@
 static std::vector<std::string>	splitString(const std::string &str)
 {
 	std::vector<std::string>	tokens;
-	std::stringstream	ss(str);
-	std::string	token;
+	std::string	current = "";
+	bool	in_trailing = false;
 
-	while (ss >> token)
-		tokens.push_back(token);
+	for (size_t i = 0; i < str.length(); ++i)
+	{
+		char c = str[i];
+
+		if (c == '\r' || c == '\n')
+			continue;
+
+		if (c == ' ' && !in_trailing)
+		{
+			if (!current.empty())
+			{
+				tokens.push_back(current);
+				current.clear();
+			}
+		}
+		else if (c == ':' && current.empty() && !in_trailing)
+		{
+			in_trailing = true;
+		}
+		else
+		{
+			current += c;
+		}
+	}
+	if (!current.empty())
+	{
+		tokens.push_back(current);
+	}
 	return (tokens);
 }
 
 Client*	Server::getClientByNick(const std::string &nick)
 {
 	std::map<int, Client*>::iterator it;
-	for (it = _clients.begin(); it != _clients.end();)
+	std::string lowerNick = toLower(nick);
+
+	for (it = _clients.begin(); it != _clients.end(); ++it)
 	{
-		if (it->second->getNickname() == nick)
+		if (toLower(it->second->getNickname()) == lowerNick)
 			return (it->second);
-		it++;
 	}
 	return NULL;
 }
@@ -34,6 +61,16 @@ Channel* Server::getChannel(const std::string &name)
 	if (it != _channels.end())
 		return it->second;
 	return NULL;
+}
+
+std::string Server::toLower(const std::string &str) const
+{
+	std::string lowerStr = str;
+	for (size_t i = 0; i < lowerStr.length(); ++i)
+	{
+		lowerStr[i] = std::tolower(static_cast<unsigned char>(lowerStr[i]));
+	}
+	return (lowerStr);
 }
 
 void	Server::handleCommand(Client *client, const std::string &rawLine)
@@ -53,13 +90,38 @@ void	Server::handleCommand(Client *client, const std::string &rawLine)
 		return;
 	}
 	else if (command == "PASS")
+	{
 		handlePass(client, tokens);
-	else if (command == "NICK")
-		handleNick(client, tokens);
-	else if (command == "USER")
-		handleUser(client, tokens);
+		return;
+	}
+	if (!client->getHasPass())
+	{
+		std::string err = ":" + _name + " 451 * :You have not registered\r\n";
+		client->appendToSendBuffer(err);
+		return;
+	}
 	else if (command == "PING")
+	{
 		handlePing(client, tokens);
+		return;
+	}
+	else if (command == "NICK")
+	{
+		handleNick(client, tokens);
+		return;
+	}
+	else if (command == "USER")
+	{
+		handleUser(client, tokens);
+		return;
+	}
+	if (!client->isRegistered())
+	{
+		std::string nick = client->getNickname().empty() ? "*" : client->getNickname();
+		std::string err = ":" + _name + " 451 " + nick + " :You have not registered\r\n";
+		client->appendToSendBuffer(err);
+		return;
+	}
 	else if (command == "JOIN")
 		handleJoin(client, tokens);
 	else if (command == "PRIVMSG")

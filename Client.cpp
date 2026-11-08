@@ -20,6 +20,11 @@ std::string	Client::getUsername() const
 	return (_username);
 }
 
+std::string	Client::getHostname() const
+{
+	return (_hostname);
+}
+
 bool	Client::isRegistered() const
 {
 	return (_is_registered);
@@ -48,6 +53,11 @@ void	Client::setNickname(const std::string &nick)
 void	Client::setUsername(const std::string &user)
 {
 	_username = user;
+}
+
+void	Client::setHostname(const std::string &hostname)
+{
+	_hostname = hostname;
 }
 
 void	Client::setRegistered(bool status)
