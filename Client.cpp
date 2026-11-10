@@ -20,6 +20,11 @@ std::string	Client::getUsername() const
 	return (_username);
 }
 
+std::string	Client::getRealname() const
+{
+	return (_realname);
+}
+
 std::string	Client::getHostname() const
 {
 	return (_hostname);
@@ -53,6 +58,11 @@ void	Client::setNickname(const std::string &nick)
 void	Client::setUsername(const std::string &user)
 {
 	_username = user;
+}
+
+void	Client::setRealname(const std::string &realname)
+{
+	_realname = realname;
 }
 
 void	Client::setHostname(const std::string &hostname)
