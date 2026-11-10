@@ -20,21 +20,30 @@ void	Server::handleJoin(Client *client, const std::vector<std::string> &tokens)
 		return ;
 	}
 
+	if (channelName.length() > 50 || channelName.find(' ') != std::string::npos || channelName.find(',') != std::string::npos)
+	{
+		std::string err = ":" + _name + " 476 " + client->getNickname() + " " + channelName + " :Bad Channel Mask\r\n";
+		client->appendToSendBuffer(err);
+		return ;
+	}
+
+	std::string lowerChannelName = toLower(channelName);
 	Channel *channel = NULL;
-	std::map<std::string, Channel*>::iterator it = _channels.find(channelName);
+	std::map<std::string, Channel*>::iterator it = _channels.find(lowerChannelName);
 
 	bool isNewChannel = false;
 	if (it == _channels.end())
 	{
 		channel = new Channel(channelName);
-		_channels[channelName] = channel;
+		_channels[lowerChannelName] = channel;
 		isNewChannel = true;
 	}
     else
     {
         channel = it->second;
     }
-
+	
+	channelName = channel->getName();
     if (channel->hasMember(client))
 	{
         return ;

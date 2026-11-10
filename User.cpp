@@ -20,7 +20,14 @@ void	Server::handleUser(Client *client, const std::vector<std::string> &tokens)
 	}
 
 	client->setUsername(tokens[1]);
-	std::cout << "Client " << client->getFd() << " registered username: " << client->getUsername() << std::endl;
+
+	std::string realname = tokens[4];
+	if (!realname.empty() && realname[0] == ':')
+		realname = realname.substr(1);
+	client->setRealname(realname);
+
+	std::cout << "Client " << client->getFd() << " registered username: " << client->getUsername()
+			  << " (realname: " << client->getRealname() << ")" << std::endl;
 
 	checkRegistration(client);
 }
