@@ -24,7 +24,12 @@ void	Server::handlePrivMsg(Client *client, const std::vector<std::string> &token
 
 	if (target[0] == '#' || target[0] == '&')
 	{
-		std::map<std::string, Channel*>::iterator it = _channels.find(target);
+		std::string lowerTarget = target;
+		for (size_t i = 0; i < lowerTarget.length(); ++i)
+		{
+			lowerTarget[i] = std::tolower(lowerTarget[i]);
+		}
+		std::map<std::string, Channel*>::iterator it = _channels.find(lowerTarget);
 		if (it == _channels.end())
 		{
 			std::string err = ":" + _name + " 401 " + client->getNickname() + " " + target + " :No such nick/channel\r\n";
@@ -41,7 +46,7 @@ void	Server::handlePrivMsg(Client *client, const std::vector<std::string> &token
 			return ;
 		}
 
-		std::string fullMsg = ":" + client->getNickname() + "!" + client->getUsername() + "@localhost PRIVMSG " + target + " :" + message + "\r\n";
+		std::string fullMsg = ":" + client->getNickname() + "!" + client->getUsername() + "@localhost PRIVMSG " + channel->getName() + " :" + message + "\r\n";
 		channel->broadcast(fullMsg, client);
 	}
 	else
@@ -54,7 +59,7 @@ void	Server::handlePrivMsg(Client *client, const std::vector<std::string> &token
 			return ;
 	}
 
-		std::string fullMsg = ":" + client->getNickname() + "!" + client->getUsername() + "@localhost PRIVMSG " + target + " :" + message + "\r\n";
+		std::string fullMsg = ":" + client->getNickname() + "!" + client->getUsername() + "@localhost PRIVMSG " + recipient->getNickname() + " :" + message + "\r\n";
 		recipient->appendToSendBuffer(fullMsg);
 	}
 }
