@@ -128,6 +128,8 @@ void	Server::handleCommand(Client *client, const std::string &rawLine)
 		handlePrivMsg(client, tokens);
 	else if (command == "TOPIC")
 		handleTopic(client, tokens);
+	else if (command == "KICK")
+		handleKick(client, tokens);
 	else
 	{
 		std::string err = ":" + _name + " 421 " + client->getNickname() + " " + command + " :Unknown command\r\n";
