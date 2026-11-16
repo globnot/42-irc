@@ -122,8 +122,15 @@ void	Server::handleCommand(Client *client, const std::string &rawLine)
 		client->appendToSendBuffer(err);
 		return;
 	}
-	else if (command == "JOIN")
+	if (command == "JOIN")
 		handleJoin(client, tokens);
 	else if (command == "PRIVMSG")
 		handlePrivMsg(client, tokens);
+	else if (command == "TOPIC")
+		handleTopic(client, tokens);
+	else
+	{
+		std::string err = ":" + _name + " 421 " + client->getNickname() + " " + command + " :Unknown command\r\n";
+		client->appendToSendBuffer(err);
+	}
 }
