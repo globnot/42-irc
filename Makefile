@@ -26,7 +26,8 @@ SRCS		= 	main.cpp \
 				User.cpp \
 				Ping.cpp \
 				Join.cpp \
-				Privmsg.cpp
+				Privmsg.cpp \
+				Topic.cpp
 
 # Objects
 OBJS		= $(SRCS:%.cpp=$(OBJ_DIR)/%.o)
