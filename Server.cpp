@@ -65,6 +65,26 @@ Server::Server(int port, const std::string &password) :
 	}
 
 	/*
+	** setsockopt() : modifie une option du socket, ici SO_REUSEADDR (niveau SOL_SOCKET = l'option
+	concerne le socket lui-meme).
+	** Probleme : quand on arrete le serveur alors qu'un client etait connecte, le systeme garde le
+	port "reserve" environ une minute (etat TIME_WAIT). Un bind() immediat echoue alors avec
+	"Address already in use".
+	** SO_REUSEADDR autorise a reutiliser le port meme dans cet etat : on peut relancer le serveur tout
+	de suite.
+	** reuse = 1 : la valeur de l'option (1 = active). setsockopt attend un pointeur vers cette valeur
+	(&reuse) et sa taille (sizeof(reuse)).
+	*/
+	int reuse = 1;
+	int socket_reuse = setsockopt(_socket_fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+	if (socket_reuse == -1)
+	{
+		perror("setsockopt");
+		close(_socket_fd);
+		throw std::runtime_error("setsockopt failed");
+	}
+
+	/*
 	** Remplir un sockaddr_in (la fiche d'adresse, je veux le numero "port" sur toutes les interfaces reseaux de la machine).
 	** Interface reseau : wifi ou ethernet par exemple.
 	** sin_family : doit correspondre a la famille du socket.
