@@ -330,24 +330,35 @@ void Server::run()
 					if (bytesReceived > 0)
 					{
 						/*
-						** Il existe un constructeur de std::string qui prend un pointeur vers des donnees (buffer)
-						et une longueur precise (bytesReceived), et qui construit une chaine contenant exactement les
-						bytesReceived octets recus.
-						** Donc appendToRecvBuffer concatene (append = ajoute a la fin de...) les nouvelles donnees recues.
-						Il construit la chaine entiere avec les buffers recus.
-						** Ensuite on cherche si on a \r\n dans le buffer (ligne suivant et debut de ligne) et on store
-						sa position
-						** On extrait la sous chaine jusqu'a \r\n et on affiche.
-						** On erase ce qu'on vient d'afficher du buffer.
-						*/
+					 	** Il existe un constructeur de std::string qui prend un pointeur vers des donnees (buffer)
+					  	et une longueur precise (bytesReceived), et qui construit une chaine contenant exactement les
+					  	bytesReceived octets recus.
+					  	** Donc appendToRecvBuffer concatene (append = ajoute a la fin de...) les nouvelles donnees recues.
+					  	Il construit la chaine entiere avec les buffers recus (une commande peut arriver en plusieurs morceaux).
+					  	** Ensuite, tant que le buffer contient un \n, on a une ligne complete : on store la position du \n.
+					  	** On cherche \n et pas \r\n, car :
+							- IRC (irssi, nc -C) termine une ligne par \r\n ;
+							- nc sans -C (par exemple sur les PC de l'ecole) n'envoie que \n.
+					  	Chercher \n marche dans les deux cas, parce que le \n est toujours le dernier caractere de la ligne.
+					  	** On extrait la sous chaine du debut jusqu'au \n (exclu). Si la ligne venait d'un \r\n, il reste un
+					  	\r colle a la fin : on le retire, sinon "PASS pass\r" ne serait pas reconnu comme une commande.
+					  	** Le test !substr.empty() passe en premier : sur une ligne vide (le client a juste appuye sur Entree),
+					  	length() - 1 serait un nombre enorme (type non signe) et lire a cet indice ferait planter le serveur.
+					  	** On affiche la commande, on la traite avec handleCommand, puis on erase du buffer la ligne
+					  	et son \n (pos + 1 caracteres). Ce qui suit (le debut d'une commande pas encore finie) reste dans le buffer.
+					  	*/
 						getClient(_poll_fds[i].fd)->appendToRecvBuffer(std::string (buffer, bytesReceived));
 						size_t pos;
-						while ((pos = getClient(_poll_fds[i].fd)->getRecvBuffer().find("\r\n")) != std::string::npos)
+						while ((pos = getClient(_poll_fds[i].fd)->getRecvBuffer().find("\n")) != std::string::npos)
 						{
 							std::string substr = getClient(_poll_fds[i].fd)->getRecvBuffer().substr(0, pos);
+							if (!substr.empty() && substr[substr.length() - 1] == '\r')
+							{
+								substr.erase(substr.length() - 1);
+							}
 							std::cout << "Command received: " << substr << std::endl;
 							handleCommand(getClient(_poll_fds[i].fd), substr);
-							getClient(_poll_fds[i].fd)->getRecvBuffer().erase(0, pos + 2);
+							getClient(_poll_fds[i].fd)->getRecvBuffer().erase(0, pos + 1);
 						}
                     }
 				}
