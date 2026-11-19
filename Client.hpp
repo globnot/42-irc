@@ -16,6 +16,7 @@ class Client
 		std::string	getHostname() const;
 		bool		isRegistered() const;
 		bool		getHasPass() const;
+		bool		getIsQuitting() const;
 		std::string	&getRecvBuffer();
 		std::string	&getSendBuffer();
 
@@ -25,6 +26,7 @@ class Client
 		void		setHostname(const std::string &hostname);
 		void		setRegistered(bool status);
 		void		setHasPass(bool hasPass);
+		void		setIsQuitting(bool _is_quitting);
 
 		void		appendToRecvBuffer(const std::string &str);
 		void		appendToSendBuffer(const std::string &str);
@@ -37,6 +39,7 @@ class Client
 		std::string	_hostname;
 		bool		_is_registered;
 		bool		_hasPass;
+		bool		_is_quitting;
 		std::string	_recvBuffer;
 		std::string	_sendBuffer;
 
