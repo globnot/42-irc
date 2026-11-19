@@ -369,7 +369,7 @@ void Server::run()
 					  	*/
 						getClient(_poll_fds[i].fd)->appendToRecvBuffer(std::string (buffer, bytesReceived));
 						size_t pos;
-						while ((pos = getClient(_poll_fds[i].fd)->getRecvBuffer().find("\n")) != std::string::npos)
+						while ((pos = getClient(_poll_fds[i].fd)->getRecvBuffer().find("\n")) != std::string::npos && !getClient(_poll_fds[i].fd)->getIsQuitting())
 						{
 							std::string substr = getClient(_poll_fds[i].fd)->getRecvBuffer().substr(0, pos);
 							if (!substr.empty() && substr[substr.length() - 1] == '\r')
@@ -379,6 +379,16 @@ void Server::run()
 							std::cout << "Command received: " << substr << std::endl;
 							handleCommand(getClient(_poll_fds[i].fd), substr);
 							getClient(_poll_fds[i].fd)->getRecvBuffer().erase(0, pos + 1);
+						}
+						/*
+						** Si handleQuit a leve le drapeau, on retire le client ici, apres la boucle de lecture.
+						** i-- puis continue : meme logique que pour deconnexion  (le slot i contient maitenant un autre client)
+						*/
+						if (getClient(_poll_fds[i].fd)->getIsQuitting())
+						{
+							removeClient(i);
+							i--;
+							continue;
 						}
                     }
 				}
