@@ -3,6 +3,7 @@
 
 # include <string>
 # include <map>
+# include <cstddef>
 # include "Client.hpp"
 
 class Channel
@@ -15,10 +16,25 @@ class Channel
 		std::string	getTopic() const;
 
 		void	setTopic(const std::string &topic);
+	
+		bool		isInviteOnly() const;
+		void		setInviteOnly(bool inviteOnly);
 
-		void	addMember(Client *client);
-		void	removeMember(int fd);
-		bool	hasMember(Client *client) const;
+		bool		isTopicRestricted() const;
+		void		setTopicRestricted(bool topicRestricted);
+
+		bool		hasKey() const;
+		std::string	getKey() const;
+		void		setKey(const std::string &key);
+		void		clearKey();
+
+		bool		hasUserLimit() const;
+		size_t		getUserLimit() const;
+		void		setUserLimit(size_t limit);
+		void		clearUserLimit();
+		void		addMember(Client *client);
+		void		removeMember(int fd);
+		bool		hasMember(Client *client) const;
 
 		void	addOperator(Client *client);
 		void	removeOperator(int fd);
@@ -31,6 +47,12 @@ class Channel
 	private:
 		std::string				_name;
 		std::string				_topic;
+		bool					_inviteOnly;
+		bool					_topicRestricted;
+		std::string				_key;
+		bool					_hasKey;
+		size_t					_userLimit;
+		bool					_hasUserLimit;
 		std::map<int, Client*>	_members;
 		std::map<int, Client*>	_operators;
 

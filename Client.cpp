@@ -99,3 +99,18 @@ void	Client::appendToSendBuffer(const std::string &str)
 {
 	_sendBuffer += str;
 }
+
+void	Client::addInvite(const std::string &channelName)
+{
+	_invitedChannels.insert(channelName);
+}
+
+bool	Client::isInvited(const std::string &channelName) const
+{
+	return _invitedChannels.find(channelName) != _invitedChannels.end();
+}
+
+void	Client::removeInvite(const std::string &channelName)
+{
+	_invitedChannels.erase(channelName);
+}
