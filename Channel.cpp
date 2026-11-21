@@ -3,7 +3,9 @@
 #include <map>
 #include "Client.hpp"
 
-Channel::Channel(const std::string &name) : _name(name), _topic("") {}
+Channel::Channel(const std::string &name) : _name(name), _topic(""),
+	_inviteOnly(false), _topicRestricted(false), _key(""),
+	_hasKey(false), _userLimit(0), _hasUserLimit(false) {}
 
 Channel::~Channel()
 {
@@ -24,6 +26,70 @@ std::string	Channel::getTopic() const
 void	Channel::setTopic(const std::string &topic)
 {
 	_topic = topic;
+}
+
+bool Channel::isInviteOnly() const
+{
+	return _inviteOnly;
+}
+
+void Channel::setInviteOnly(bool inviteOnly)
+{
+	_inviteOnly = inviteOnly;
+}
+
+bool Channel::isTopicRestricted() const
+{
+	return _topicRestricted;
+}
+
+void Channel::setTopicRestricted(bool topicRestricted)
+{
+	_topicRestricted = topicRestricted;
+}
+
+bool Channel::hasKey() const
+{
+	return _hasKey;
+}
+
+std::string Channel::getKey() const
+{
+	return _key;
+}
+
+void Channel::setKey(const std::string &key)
+{
+	_key = key;
+	_hasKey = true;
+}
+
+void Channel::clearKey()
+{
+	_key.clear();
+	_hasKey = false;
+}
+
+bool Channel::hasUserLimit() const
+{
+	return _hasUserLimit;
+}
+
+size_t Channel::getUserLimit() const
+{
+	return _userLimit;
+}
+
+void Channel::setUserLimit(size_t limit)
+{
+	_userLimit = limit;
+	_hasUserLimit = true;
+}
+
+void Channel::clearUserLimit()
+{
+	_userLimit = 0;
+	_hasUserLimit = false;
 }
 
 void	Channel::addMember(Client *client)

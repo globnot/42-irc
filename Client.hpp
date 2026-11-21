@@ -2,6 +2,7 @@
 # define CLIENT_HPP
 
 # include <string>
+# include <set>
 
 class Client
 {
@@ -31,6 +32,10 @@ class Client
 		void		appendToRecvBuffer(const std::string &str);
 		void		appendToSendBuffer(const std::string &str);
 
+		void		addInvite(const std::string &channelName);
+		bool		isInvited(const std::string &channelName) const;
+		void		removeInvite(const std::string &channelName);
+
 	private:
 		int			_fd;
 		std::string	_nickname;
@@ -42,6 +47,7 @@ class Client
 		bool		_is_quitting;
 		std::string	_recvBuffer;
 		std::string	_sendBuffer;
+		std::set<std::string>	_invitedChannels;
 
 		Client(const Client &src);
 		Client	&operator=(const Client &rhs);
