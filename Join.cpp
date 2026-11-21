@@ -49,6 +49,35 @@ void	Server::handleJoin(Client *client, const std::vector<std::string> &tokens)
         return ;
 	}
 
+	if (!isNewChannel)
+	{
+		if (channel->isInviteOnly() && !client->isInvited(lowerChannelName))
+		{
+			std::string err = ":" + _name + " 473 " + client->getNickname() + " " + channelName + " :Cannot join channel (+i)\r\n";
+			client->appendToSendBuffer(err);
+			return ;
+		}
+
+		if (channel->hasKey())
+		{
+			std::string providedKey = (tokens.size() >= 3) ? tokens[2] : "";
+			if (providedKey != channel->getKey())
+			{
+				std::string err = ":" + _name + " 475 " + client->getNickname() + " " + channelName + " :Cannot join channel (+k)\r\n";
+				client->appendToSendBuffer(err);
+				return ;
+			}
+		}
+
+		if (channel->hasUserLimit() && channel->getMembers().size() >= channel->getUserLimit())
+		{
+			std::string err = ":" + _name + " 471 " + client->getNickname() + " " + channelName + " :Cannot join channel (+l)\r\n";
+			client->appendToSendBuffer(err);
+			return ;
+		}
+	}
+
+	client->removeInvite(lowerChannelName);
 	channel->addMember(client);
 	if (isNewChannel)
         channel->addOperator(client);
