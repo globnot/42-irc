@@ -46,6 +46,13 @@ void Server::handleTopic(Client *client, const std::vector<std::string> &tokens)
 		return;
 	}
 
+	if (channel->isTopicRestricted() && !channel->isOperator(client))
+	{
+		std::string err = ":" + _name + " 482 " + client->getNickname() + " " + channelName + " :You're not channel operator\r\n";
+		client->appendToSendBuffer(err);
+		return;
+	}
+
 	std::string newTopic = tokens[2];
 	if (!newTopic.empty() && newTopic[0] == ':')
 		newTopic = newTopic.substr(1);
