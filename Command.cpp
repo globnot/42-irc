@@ -134,6 +134,8 @@ void	Server::handleCommand(Client *client, const std::string &rawLine)
 		handleQuit(client, tokens);
 	else if (command == "INVITE")
 		handleInvite(client, tokens);
+	else if (command == "MODE")
+		handleMode(client, tokens);
 	else
 	{
 		std::string err = ":" + _name + " 421 " + client->getNickname() + " " + command + " :Unknown command\r\n";
