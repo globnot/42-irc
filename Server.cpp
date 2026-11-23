@@ -227,6 +227,20 @@ void Server::run()
 		*/
 		for (int i = 1; i < _nfsd; i++)
 		{
+			/*
+			** Limite du _sendBuffer : un client qui ne lit plus (suspendu avec ^Z, connexion tres lente) laisse
+			son _sendBuffer grossir a chaque message relaye, car send() ne part plus. Sans limite, un client
+			gele pendant qu'un autre flood un channel ferait grossir la memoire du serveur sans fin.
+			** Si le _sendBuffer depasse SEND_BUFFER_LIMIT, on deconnecte ce client.
+			** removeClient(i), i-- puis continue : le slot i contient maintenant un autre client.
+			*/
+			if (getClient(_poll_fds[i].fd)->getSendBuffer().size() > SEND_BUFFER_LIMIT)
+			{
+				std::cout << "client disconnected (send buffer full)" << std::endl;
+				removeClient(i);
+				i--;
+				continue;
+			}
 			_poll_fds[i].events = POLLIN;
 			if (!getClient(_poll_fds[i].fd)->getSendBuffer().empty())
 			{
@@ -393,10 +407,10 @@ void Server::run()
 						}
 						/*
 						** Apres la boucle, _recvBuffer ne contient plus que le debut d'une ligne incomplete (pas de \n).
-						** Si le morceau dépasse BUFFER_LIMIT, le client flood ou a planté en plein envoi : on le deconnecte, sinon le buffer grossirait sans limite.
-						** BUFFER_LIMIT = 512 car c'est la taille max d'une ligne IRC.
+						** Si le morceau dépasse RECV_BUFFER_LIMIT, le client flood ou a planté en plein envoi : on le deconnecte, sinon le buffer grossirait sans limite.
+						** RECV_BUFFER_LIMIT = 512 car c'est la taille max d'une ligne IRC.
 						*/
-						if (getClient(_poll_fds[i].fd)->getRecvBuffer().size() > BUFFER_LIMIT)
+						if (getClient(_poll_fds[i].fd)->getRecvBuffer().size() > RECV_BUFFER_LIMIT)
 						{
 							std::cout << "client disconnected (line too long)" << std::endl;
 							removeClient(i);
