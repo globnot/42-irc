@@ -9,6 +9,7 @@
 #include <vector>
 
 #define MAX_CLIENTS 100
+#define BUFFER_LIMIT 512
 class Client;
 class Channel;
 
