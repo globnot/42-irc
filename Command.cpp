@@ -94,6 +94,11 @@ void	Server::handleCommand(Client *client, const std::string &rawLine)
 		handlePass(client, tokens);
 		return;
 	}
+	else if (command == "QUIT")
+	{
+		handleQuit(client, tokens);
+		return;
+	}
 	if (!client->getHasPass())
 	{
 		std::string err = ":" + _name + " 451 * :You have not registered\r\n";
@@ -130,8 +135,6 @@ void	Server::handleCommand(Client *client, const std::string &rawLine)
 		handleTopic(client, tokens);
 	else if (command == "KICK")
 		handleKick(client, tokens);
-	else if (command == "QUIT")
-		handleQuit(client, tokens);
 	else if (command == "INVITE")
 		handleInvite(client, tokens);
 	else if (command == "MODE")
