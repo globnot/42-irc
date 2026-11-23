@@ -66,6 +66,7 @@ class Server
 		void	handleQuit(Client *client, const std::vector<std::string> &tokens);
 		void	handleInvite(Client *client, const std::vector<std::string> &tokens);
 		void	handleMode(Client *client, const std::vector<std::string> &tokens);
+		void	handlePart(Client *client, const std::vector<std::string> &tokens);
 		Channel*	getChannel(const std::string &name);
 		Client*		getClientByNick(const std::string &nick);
 };
