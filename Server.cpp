@@ -290,10 +290,14 @@ void Server::run()
 				if (i == 0)
 				{
 					int accept_fd = accept(_socket_fd, (struct sockaddr *)&client_addr, &client_size);
+					/*
+					** Si accept echoue, l'errur concerne seulement cette connexion entrante (client parti avant d'etre accpete, plus de fd dispo) :
+					on affiche l'erreur et on passe au suivant (continue).
+					*/
 					if (accept_fd == -1)
 					{
 						perror("accept");
-						throw std::runtime_error("accept failed");
+						continue;
 					}
 					if (_nfsd >= MAX_CLIENTS)
 					{
