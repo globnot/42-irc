@@ -381,11 +381,24 @@ void Server::run()
 							getClient(_poll_fds[i].fd)->getRecvBuffer().erase(0, pos + 1);
 						}
 						/*
-						** Si handleQuit a leve le drapeau, on retire le client ici, apres la boucle de lecture.
-						** i-- puis continue : meme logique que pour deconnexion  (le slot i contient maitenant un autre client)
+						** Ici on surveille le flag handleQuit
+						** Si le flag est levé alors on retire le client ici.
+						** i-- puis continue : le slot i contient maintenant un autre client, qu'il faut traiter.
 						*/
 						if (getClient(_poll_fds[i].fd)->getIsQuitting())
 						{
+							removeClient(i);
+							i--;
+							continue;
+						}
+						/*
+						** Apres la boucle, _recvBuffer ne contient plus que le debut d'une ligne incomplete (pas de \n).
+						** Si le morceau dépasse BUFFER_LIMIT, le client flood ou a planté en plein envoi : on le deconnecte, sinon le buffer grossirait sans limite.
+						** BUFFER_LIMIT = 512 car c'est la taille max d'une ligne IRC.
+						*/
+						if (getClient(_poll_fds[i].fd)->getRecvBuffer().size() > BUFFER_LIMIT)
+						{
+							std::cout << "client disconnected (line too long)" << std::endl;
 							removeClient(i);
 							i--;
 							continue;
