@@ -31,7 +31,8 @@ SRCS		= 	main.cpp \
 				Kick.cpp \
 				Quit.cpp \
 				Invite.cpp \
-				Mode.cpp
+				Mode.cpp \
+				Part.cpp
 
 # Objects
 OBJS		= $(SRCS:%.cpp=$(OBJ_DIR)/%.o)
