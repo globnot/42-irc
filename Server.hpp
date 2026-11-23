@@ -9,7 +9,17 @@
 #include <vector>
 
 #define MAX_CLIENTS 100
-#define BUFFER_LIMIT 512
+#define RECV_BUFFER_LIMIT 512
+/*
+** Taille max du _sendBuffer d'un client : 128 Ko (128 * 1024 octets).
+** Un client normal a au plus quelques dizaines de Ko en attente : une ligne IRC fait 512 octets au maximum,
+un NAMES de MAX_CLIENTS membres fait ~2 Ko, un retard de 100 messages fait ~50 Ko.
+** 128 Ko laisse une marge au-dessus de ce pire cas legitime (on ne coupe pas un client sain), sans laisser un
+client gele consommer beaucoup de memoire. Le buffer d'envoi du systeme absorbe deja les petits retards : cette
+limite ne protege que contre les gros.
+*/
+#define SEND_BUFFER_LIMIT (128 * 1024)
+
 class Client;
 class Channel;
 
