@@ -71,4 +71,10 @@ void Server::handleKick(Client *client, const std::vector<std::string> &tokens)
 	channel->broadcast(kickMsg, NULL);
 
 	channel->removeMember(targetClient->getFd());
+
+	if (channel->getMembers().empty())
+	{
+		_channels.erase(lowerChannelName);
+		delete channel;
+	}
 }
