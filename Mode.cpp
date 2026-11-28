@@ -254,6 +254,10 @@ void Server::handleMode(Client *client, const std::vector<std::string> &tokens)
 				}
 			}
 		}
+		else if (c == 'b')
+		{
+			continue;
+		}
 		else
 		{
 			std::string err = ":" + _name + " 472 " + client->getNickname() + " " + c + " :is unknown mode char to me\r\n";

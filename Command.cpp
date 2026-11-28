@@ -141,6 +141,8 @@ void	Server::handleCommand(Client *client, const std::string &rawLine)
 		handleMode(client, tokens);
 	else if (command == "PART")
 		handlePart(client, tokens);
+	else if (command == "WHO" || command == "WHOIS")
+		return;
 	else
 	{
 		std::string err = ":" + _name + " 421 " + client->getNickname() + " " + command + " :Unknown command\r\n";
