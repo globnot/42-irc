@@ -12,7 +12,7 @@ Supported commands:
 
 | Category | Commands |
 |---|---|
-| Connection | `CAP`, `PASS`, `NICK`, `USER`, `PING`, `QUIT` |
+| Connection |  `PASS`, `NICK`, `USER`, `PING`, `QUIT` |
 | Channels and messages | `JOIN`, `PART`, `PRIVMSG` |
 | Channel operators | `KICK`, `INVITE`, `TOPIC`, `MODE` |
 
@@ -76,6 +76,7 @@ PRIVMSG #test :Hello!
 - suggestions for code comments, commit messages and Git workflow;
 - drafting of study notes and of this README.
 
-**Commands and channels part (makui):**
+**Commands and channels part (makui), with Gemini:**
 
-TODO(human): describe how AI was used for this part (tool, tasks, files), or state that it was not used.
+- AI-assisted exploration of IRC protocol rules and command behavior (using AI explanations to understand RFC specifications, command edge cases, and expected server responses before implementing them);
+- Testing and debugging with nc and IRC clients (running manual command tests, verifying multi-client interactions, and fixing protocol or parsing bugs using AI-guided test scenarios);
