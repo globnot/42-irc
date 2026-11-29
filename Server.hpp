@@ -9,7 +9,11 @@
 #include <vector>
 
 #define MAX_CLIENTS 100
+/*
+** Taille maximale d'une ligne IRC : 512 octets, \r\n compris.
+*/
 #define RECV_BUFFER_LIMIT 512
+
 /*
 ** Taille max du _sendBuffer d'un client : 128 Ko (128 * 1024 octets).
 ** Un client normal a au plus quelques dizaines de Ko en attente : une ligne IRC fait 512 octets au maximum,
@@ -33,8 +37,8 @@ class Server
 		struct pollfd _poll_fds[MAX_CLIENTS];
 		int _nfsd;
 		/*
-		** Les clients connectes, rangés par leur fd : _clients[5] est le Client dont le fd vaut 5.
-		** Contrairement a _poll_fds, il n'y a pas d'ordre ni d'indice a syncroniser :
+		** Les clients connectés, rangés par leur fd : _clients[5] est le Client dont le fd vaut 5.
+		** Contrairement a _poll_fds, il n'y a pas d'ordre ni d'indice a synchroniser :
 		pour retrouver le client du slot i de _poll_fds, on cherche la clé _poll_fds[i].fd.
 		*/
 		std::map<int, Client*> _clients;

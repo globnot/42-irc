@@ -19,10 +19,9 @@ void Server::handleQuit(Client *client, const std::vector<std::string> &tokens)
 			it->second->broadcast(msg, client);
 		}
 	}
-    /*
-    ** Vrai apres un QUIT : ce client doit etre retiré par run() des que ses commandes sont traitees.
-    ** C'est un signal (un drapeau) entre handleQuit (qui décide) et run() (qui éxecute et qui supprime).
-    ** handleQuit ne peut pas supprimer lui meme car run() utilise encore ce lient juste apres.
-    */
+	/*
+	** On ne supprime pas le client ici : run() l'utilise encore juste après handleCommand.
+	** On lève le drapeau, et run() fera la suppression.
+	*/
 	client->setIsQuitting(true);
 }

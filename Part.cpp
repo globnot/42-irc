@@ -35,6 +35,11 @@ void Server::handlePart(Client *client, const std::vector<std::string> &tokens)
 		reason = tokens[2];
 	}
 	std::string msg = ":" + client->getNickname() + "!" + client->getUsername() + "@localhost PART " + channel->getName() + " :" + reason + "\r\n";
+	/*
+	** On diffuse AVANT de retirer le client, à tous les membres (NULL = personne d'exclu) :
+		celui qui part doit recevoir sa propre confirmation.
+	** Puis on le retire, et on supprime le channel s'il est vide.
+	*/
 	channel->broadcast(msg, NULL);
 	channel->removeMember(client->getFd());
 	if (channel->getMemberCount() == 0)
