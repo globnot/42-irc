@@ -16,9 +16,10 @@ int main(int ac, char **av)
 	int port;
 	std::istringstream iss(av[1]);
 	/*
-	** std::istringstream : transforme une chaine de caracteres en un flux qu'on peut lire avec >> pour en extraire un entier.
-	** iss >> port : conversion en entier (echoue si av[1] ne commence pas par un chiffre).
-	** iss.eof() rejete "8080abc" en verifiant que port termine bien pas un chiffre.
+	** std::istringstream : lit une chaine comme un flux, pour en extraire un entier avec >>.
+	** iss >> port : la conversion échoue si aucun nombre ne peut être lu.
+	** iss.eof() : vrai si toute la chaine a été lue. "8080abc" est donc refusé.
+	** L'intervalle 0-65535 est vérifié juste après.
 	*/
 	if (iss >> port && iss.eof())
 	{

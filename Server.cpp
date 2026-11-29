@@ -2,15 +2,15 @@
 #include "Channel.hpp"
 #include "Client.hpp"
 
+#include <arpa/inet.h>
+#include <csignal>
 #include <cstdio>
+#include <fcntl.h>
 #include <iostream>
 #include <netinet/in.h>
 #include <stdexcept>
 #include <sys/socket.h>
 #include <unistd.h>
-#include <fcntl.h>
-#include <csignal>
-#include <arpa/inet.h>
 
 /*
 ** sig_atomic_t= un type d'entier prevu pour les signaux. Garanti que l'ecriture se fait d'un seul coup.
@@ -18,9 +18,13 @@
 */
 volatile sig_atomic_t g_sigInt = 0;
 
+/*
+** Appelée par le système au Ctrl+C. Elle lève seulement le drapeau : la boucle de run()
+	le voit, s'arrête, et le nettoyage se fait ensuite dans le destructeur.
+*/
 static void handlerSigInt(int signum)
 {
-	(void) signum;
+	(void)signum;
 	g_sigInt = 1;
 }
 
@@ -29,9 +33,9 @@ Server::Server(int port, const std::string &password) :
 	_password(password),
 	_name("ft_irc"),
 	/*
-	** Creer un socket TCP (une prise (relie a rien pour l'instant) capable d'envoyer/recevoir des donnees).
+	** Creer un socket TCP (une prise (relié à rien pour l'instant) capable d'envoyer/recevoir des donnees).
 	** AF_INET : on veut une adresse IPv4.
-	** SOCK_STREAM : on veut une connextion en mode flux fiable et ordonne (TCP).
+	** SOCK_STREAM : on veut une connexion en mode flux fiable et ordonne (TCP).
 	** 0 : laisse le systeme choisir automatiquement le protocole par defaut (TCP ici).
 	** Retour : un fd representant le socket.
 	*/
@@ -42,19 +46,19 @@ Server::Server(int port, const std::string &password) :
 	{
 		perror("socket");
 		/*
-		** std::runtime_error est une classe de la lib standard faite pour reprensenter une erreur lors de l'execution du programme.
+		** std::runtime_error est une classe de la lib standard faite pour représenter une erreur lors de l'execution du programme.
 		On l'utilise ici car on n'a pas notre propre classe d'exception custom.
-		** Elle transorte un message (jusqu'au try catch du main).
-		** C'est "throw" qui déclanche cela.
-		** Consequence : arret du programme.
+		** Elle transporte un message (jusqu'au try catch du main).
+		** C'est "throw" qui déclenche cela.
+		** Consequence : l'exception remonte au catch de main, qui affiche le message et retourne 1.
 		*/
 		throw std::runtime_error("socket creation failed");
 	}
 
 	/*
-	** Par defaut le socket est bloquant: si on appelle recv() et qu'il n'y a rien a lire, le programme se met en 
+	** Par defaut le socket est bloquant: si on appelle recv() et qu'il n'y a rien a lire, le programme se met en
 	pause et attend. Avec 50 clients, un seul client silencieux pourrait bloquer le serveur.
-	** Donc on applique cette methode pour le rendre non-bloquant.
+	** Donc on applique fcntl avec O_NONBLOCK pour le rendre non-bloquant.
 	*/
 	int socket_nonblock = fcntl(_socket_fd, F_SETFL, O_NONBLOCK);
 	if (socket_nonblock == -1)
@@ -88,8 +92,8 @@ Server::Server(int port, const std::string &password) :
 	** Remplir un sockaddr_in (la fiche d'adresse, je veux le numero "port" sur toutes les interfaces reseaux de la machine).
 	** Interface reseau : wifi ou ethernet par exemple.
 	** sin_family : doit correspondre a la famille du socket.
-	** sin_port : le port sur lequel ecouter. Il passe par htons() (host to network short) pour que toutes les machines
-	se comprennent quel que soit leur processeur (qui range les entiers dans un ordre qui leur est propre)
+	** sin_port : le port sur lequel ecouter. htons() (host to network short) convertit le port dans l'ordre
+	d'octets du reseau, pour que toutes les machines se comprennent quel que soit leur processeur.
 	** sin_addr.s_addr : l'adresse IP sur laquelle ecouter. INADDR_ANY signifie "toutes les interfaces reseau
 	de cette machine".
 	*/
@@ -98,11 +102,10 @@ Server::Server(int port, const std::string &password) :
 	server_addr.sin_port = htons(port);
 	server_addr.sin_addr.s_addr = INADDR_ANY;
 	/*
-
-	** bind() le socket dessus : associe le socket (socket_fd) a l'adresse/port decrits dans server_addr.
-	** A partir de la le port est reserve pour ce programme.
-	** Le cast (strcut sockaddr *) est necessaire car bind() est une fonction generique,
-	ecrite avant que sockaddr_in n'existe. Elle attend le type generique sockaddr.
+	** bind() : associe le socket (_socket_fd) à l'adresse et au port décrits dans server_addr.
+		Le port est alors réservé pour ce programme.
+	** Le cast (struct sockaddr *) est nécessaire car bind() sert à plusieurs familles d'adresses
+		(IPv4, IPv6...) : elle attend le type générique sockaddr, et sizeof lui donne la taille réelle.
 	*/
 	int socket_bind = bind(_socket_fd, (struct sockaddr *)&server_addr, sizeof(server_addr));
 	if (socket_bind == -1)
@@ -115,7 +118,7 @@ Server::Server(int port, const std::string &password) :
 	/*
 	** listen() : passe le socket en mode ecoute passive : il ne sert plus a envoyer/recevoir des donnees lui-meme,
 	seulement a accepter des connexions entrantes.
-	** SOMAXCONN : taille maxinmale de la file d'attente des connexions pas encore traitees par accept(). Utile si
+	** SOMAXCONN : taille maximale de la file d'attente des connexions pas encore traitees par accept(). Utile si
 	plusieurs clients arrivent en meme temps, avant que le programme n'ait eu le temps de les accepter un par un.
 	*/
 	int socket_listen = listen(_socket_fd, SOMAXCONN);
@@ -127,16 +130,20 @@ Server::Server(int port, const std::string &password) :
 	}
 }
 
+/*
+** Nettoyage à l'arrêt : on libère les channels, puis on ferme et libère chaque client
+	(it->first = fd, it->second = Client*), puis on ferme le socket d'écoute.
+*/
 Server::~Server()
 {
-	std::map<std::string, Channel*>::iterator itChannel;
+	std::map<std::string, Channel *>::iterator itChannel;
 	for (itChannel = _channels.begin(); itChannel != _channels.end();)
 	{
 		delete itChannel->second;
 		itChannel++;
 	}
 	_channels.clear();
-	std::map<int, Client*>::iterator itClient;
+	std::map<int, Client *>::iterator itClient;
 	for (itClient = _clients.begin(); itClient != _clients.end();)
 	{
 		close(itClient->first);
@@ -148,12 +155,15 @@ Server::~Server()
 
 void Server::run()
 {
+	/*
+	** Au Ctrl+C (SIGINT), appeler handlerSigInt au lieu de tuer le programme.
+	*/
 	std::signal(SIGINT, handlerSigInt);
 
 	/*
 	** Ignorer le signal SIGPIPE de facon globale :
-	** SIGPIPE = signal envoye par le systeme quand une tentative d'ecriture (send()) echoue,
-	** par exemple sur une connexion qu'un client a fermee. Par defaut, il tue le programme.
+	** SIGPIPE = signal envoye par le systeme quand on ecrit (send()) sur une connexion
+	** fermee par l'autre cote. Par defaut, il tue le programme.
 	** Avec SIG_IGN, send() retourne simplement -1 au lieu de tuer le serveur.
 	*/
 	std::signal(SIGPIPE, SIG_IGN);
@@ -165,9 +175,10 @@ void Server::run()
 	fd : le fd a surveiller.
 	events : ce qu'on demande a etre notifie (POLLIN = "previens moi quand il y a quelque chose a lire").
 	revents : ce que le systeme remplit en retour apres poll() pour dire ce qui s'est reellement passé : (ex : POLLIN).
-	** MAX_CLIENTS = 100 : taille du tableau (choix arbitraite pas imposé par le sujet).
+	** MAX_CLIENTS = 100 : taille du tableau (choix arbitraire pas imposé par le sujet).
+	** La case 0 est le socket d'écoute, donc 99 clients au maximum.
 	** nfsd : nombre de cases valides du tableau. Donc nfsd - 1 = nombre de clients connectes.
-	** POLLIN = "le client ecrit quelque chose" si i != 0.
+	** POLLIN sur un client (i != 0) = "il a envoyé des données, ou fermé la connexion".
 	Pour la case 0 (le socket d'écoute), POLLIN veut dire : "une nouvelle connexion attend".
 	*/
 	_poll_fds[0].fd = _socket_fd;
@@ -184,13 +195,6 @@ void Server::run()
 	socklen_t client_size = sizeof(client_addr);
 
 	/*
-	** accept() (bloquant: attend qu'un client arrive) cree un nouveau fd, dedie a la conversation avec ce client precis
-	(il ne reutilise pas le socket d'ecoute). Le socket d'ecoute reste libre pour accepter d'autres clients, pendant
-	que ce nouveau fd sert a parler avecjcelui-la. C'est une nouvelle connexion entre le client et le serveur.
-	** Analogie: Decrocher un appel en attente, une nouvelle connexion s'ouvre entre le client et le serveur.
-	*/
-
-	/*
 	** Resume : le socket d'ecoute attend passivement (via poll()). Quand une connexion arrive, accept() la recupere,
 	cree un nouveau fd dedie a cette connexion client/serveur precise, et note au passage
 	l'adresse de ce client dans client_addr
@@ -200,30 +204,26 @@ void Server::run()
 	** Boucle infinie.
 	** poll() bloque (le -1 signifie "attends indefiniment") jusqu'a ce qu'au moins un des poll_fds ait un evenement.
 	** Il remplit alors revents sur les fiches concernees (les fds), avec POLLIN (par exemple).
-	** Ensuite c'est for qui parcourt tout le tableau pour repérer lesquelles ont POLLIN dans leur revents (c'est ce que
-	fait & POLLIN)
+	** Ensuite le for parcourt les cases et lit leur revents : d'abord les erreurs, puis POLLIN (& POLLIN),
+	puis POLLOUT.
 	** CAS 1, i == 0 (dont i == socket d'ecoute) alors une nouvelle connexion attend d'etre acceptée.
 	Si le tableau est plein (nfsd >= MAX_CLIENTS) : refus.
-	Sinon il est range dans la premiere case libre, il est ajouté a map et nfsd est incrémenté.
+	Sinon il est range dans la premiere case libre, il est ajouté à la map et nfsd est incrémenté.
 	** CAS 2, i != 0
 	recv() lit les donnees sur ce client precis, dans buffer. Son retour a 3 significations possibles :
-	0 : le client a fermé proprement le connextion.
+	0 : le client a fermé proprement la connexion.
 	-1 : erreur reseau
-	valeur positive : des donnees ont bien ete recues. bytesReceived indique le nombre d'octets. On ajoute le caractere nul
-	et on affiche le buffer
+	valeur positive : des donnees ont bien ete recues. bytesReceived indique le nombre d'octets. On ajoute les octets au _recvBuffer puis
+	on traite la ligne complete
 	*/
 	while (g_sigInt == 0)
 	{
 		/*
-		** Je mets a jour les events de tous les clients connectés avant poll() (le mise en attente) :
-		a POLLIN si il n'y a pas de messages en attente sinon a POLLIN | POLLOUT
-		** POLLIN dans events = "je demande POLLIN dans events (est ce qu'il y a qqch a lire) ; poll() me repond POLLIN dans revents quand c'est vrai".
-		** POLLOUT dans events = "(seulement si mon _sendBuffer contient qqch) je demande si je peux envoyer maintenant; poll() me repond POLLOUT dans revents quand le socket est pret a recevoir mes donnees".
-		** - Moi : j'écris events (ce que je veux surveiller) avant l'appel à poll().
-   		** - poll() : il écrit revents (ce qui s'est passé) pendant l'appel, puis me rend la main.
-  		** - Moi : je lis revents après, dans mon for, pour décider quoi faire (recv(), send(), accept()).		
-		** - POLLIN : tu veux toujours savoir si un client parle, il peut arriver à tout moment.
-  		** - POLLOUT : tu n'as besoin de savoir « puis-je envoyer ? » que quand tu as quelque chose à envoyer. Sinon la question n'a pas d'intérêt, et le serveur tournerait à vide.
+		** Avant poll(), je prépare events pour chaque client (poll() le lit).
+		** POLLIN : toujours demandé, un client peut parler à tout moment.
+		** POLLOUT : seulement si son _sendBuffer n'est pas vide. Un socket est presque toujours prêt
+			à écrire : sans cette condition, poll() se réveillerait sans arrêt.
+		** Pendant l'appel, poll() remplit revents. Je le lis ensuite dans le for.
 		*/
 		for (int i = 1; i < _nfsd; i++)
 		{
@@ -263,7 +263,7 @@ void Server::run()
 			** POLLERR / POLLHUP / POLLNVAL : poll() les met dans revents même si on ne les a pas demandés.
 			** POLLERR = erreur sur le socket, POLLHUP = l'autre côté a raccroché, POLLNVAL = fd invalide.
 			** On ne traite que s'il n'y a PAS POLLIN : si POLLIN est là, le client a peut-être envoyé une
-			dernière commande avant de partir. Le recv() plus bas la lira, puis renverra 0 ou -1, et le
+			dernière commande avant de partir. Le recv() plus bas lira les données ; à un tour suivant, il renverra 0 ou -1, et le
 			client sera retiré par ces branches.
 			** i == 0 : c'est le socket d'écoute, pas un client. On ne peut pas le retirer : le serveur ne
 			peut plus accepter personne, donc on arrête avec une exception (attrapée dans main).
@@ -291,7 +291,7 @@ void Server::run()
 				{
 					int accept_fd = accept(_socket_fd, (struct sockaddr *)&client_addr, &client_size);
 					/*
-					** Si accept echoue, l'errur concerne seulement cette connexion entrante (client parti avant d'etre accpete, plus de fd dispo) :
+					** Si accept echoue, l'erreur concerne seulement cette connexion entrante (client parti avant d'etre accepté, plus de fd dispo) :
 					on affiche l'erreur et on passe au suivant (continue).
 					*/
 					if (accept_fd == -1)
@@ -299,6 +299,9 @@ void Server::run()
 						perror("accept");
 						continue;
 					}
+					/*
+					** Plus de case libre : on referme aussitôt cette nouvelle connexion.
+					*/
 					if (_nfsd >= MAX_CLIENTS)
 					{
 						close(accept_fd);
@@ -308,6 +311,9 @@ void Server::run()
 					}
 					else
 					{
+						/*
+						** Adresse IP du client convertie en texte, enregistrée ensuite comme hostname.
+						*/
 						std::string clientIp = inet_ntoa(client_addr.sin_addr);
 						_poll_fds[_nfsd].fd = accept_fd;
 						int socket_nonblock = fcntl(accept_fd, F_SETFL, O_NONBLOCK);
@@ -319,7 +325,7 @@ void Server::run()
 						else
 						{
 							/*
-							** On cree le Client et on le range dans le map _clients, avec son fd comme clé.
+							** On cree le Client et on le range dans la map _clients, avec son fd comme clé.
 							*/
 							Client *newClient = new Client(accept_fd);
 							newClient->setHostname(clientIp);
@@ -347,18 +353,18 @@ void Server::run()
 							removeClient(i);
 							i--;
 							/*
-							** continue : on passe directement au client suivant du for.
-							** Le client i vient d'être supprimé : le slot i contient maintenant l'ancien dernier client
-							(ou n'existe plus si c'était le dernier). On ne doit plus utiliser _clients[i] dans ce tour
-							(le POLLOUT plus bas lirait un pointeur déjà delete, ou traiterait deux fois le client déplacé).
-							** i-- puis le i++ du for : on repasse sur le slot i au prochain tour pour traiter le client déplacé.
+							** removeClient a mis l'ancien dernier client dans la case i (ou la case n'est plus utilisée).
+							** On ne doit plus rien faire avec cette case dans cette itération : continue saute la suite,
+								dont le bloc POLLOUT (il agirait sur le client déplacé, ou getClient renverrait NULL).
+							** i-- annule le i++ du for : l'itération suivante traite la case i, avec le client déplacé.
+							** break serait faux : il oublierait les cases restantes.
 							*/
 							continue;
 						}
 						else
 						{
 							std::cout
-								<< "error: messgage reception failed"
+								<< "error: message reception failed"
 								<< std::endl;
 							removeClient(i);
 							i--;
@@ -368,24 +374,25 @@ void Server::run()
 					if (bytesReceived > 0)
 					{
 						/*
-					 	** Il existe un constructeur de std::string qui prend un pointeur vers des donnees (buffer)
-					  	et une longueur precise (bytesReceived), et qui construit une chaine contenant exactement les
-					  	bytesReceived octets recus.
-					  	** Donc appendToRecvBuffer concatene (append = ajoute a la fin de...) les nouvelles donnees recues.
-					  	Il construit la chaine entiere avec les buffers recus (une commande peut arriver en plusieurs morceaux).
-					  	** Ensuite, tant que le buffer contient un \n, on a une ligne complete : on store la position du \n.
-					  	** On cherche \n et pas \r\n, car :
+						** Il existe un constructeur de std::string qui prend un pointeur vers des donnees (buffer)
+						et une longueur precise (bytesReceived), et qui construit une chaine contenant exactement les
+						bytesReceived octets recus.
+						** Donc appendToRecvBuffer concatene (append = ajoute a la fin de...) les nouvelles donnees recues.
+						Il construit la chaine entiere avec les buffers recus (une commande peut arriver en plusieurs morceaux).
+						** Ensuite, tant que le buffer contient un \n, on a une ligne complete : on garde la position du \n.
+						** On cherche \n et pas \r\n, car :
 							- IRC (irssi, nc -C) termine une ligne par \r\n ;
 							- nc sans -C (par exemple sur les PC de l'ecole) n'envoie que \n.
-					  	Chercher \n marche dans les deux cas, parce que le \n est toujours le dernier caractere de la ligne.
-					  	** On extrait la sous chaine du debut jusqu'au \n (exclu). Si la ligne venait d'un \r\n, il reste un
-					  	\r colle a la fin : on le retire, sinon "PASS pass\r" ne serait pas reconnu comme une commande.
-					  	** Le test !substr.empty() passe en premier : sur une ligne vide (le client a juste appuye sur Entree),
-					  	length() - 1 serait un nombre enorme (type non signe) et lire a cet indice ferait planter le serveur.
-					  	** On affiche la commande, on la traite avec handleCommand, puis on erase du buffer la ligne
-					  	et son \n (pos + 1 caracteres). Ce qui suit (le debut d'une commande pas encore finie) reste dans le buffer.
-					  	*/
-						getClient(_poll_fds[i].fd)->appendToRecvBuffer(std::string (buffer, bytesReceived));
+						Chercher \n marche dans les deux cas, parce que le \n est toujours le dernier caractere de la ligne.
+						** On extrait la sous chaine du debut jusqu'au \n (exclu). Si la ligne venait d'un \r\n, il reste un
+						\r colle a la fin : on le retire, sinon "PASS pass\r" ne serait pas reconnu comme une commande.
+						** Le test !substr.empty() passe en premier : sur une ligne vide (le client a juste appuye sur Entree),
+						length() - 1 serait un nombre enorme (type non signe) et lire a cet indice ferait planter le serveur.
+						** Le while s'arrête aussi si le client a envoyé QUIT : les lignes suivantes ne sont pas traitées.
+						** On affiche la commande, on la traite avec handleCommand, puis on erase du buffer la ligne
+						et son \n (pos + 1 caracteres). Ce qui suit (le debut d'une commande pas encore finie) reste dans le buffer.
+						*/
+						getClient(_poll_fds[i].fd)->appendToRecvBuffer(std::string(buffer, bytesReceived));
 						size_t pos;
 						while ((pos = getClient(_poll_fds[i].fd)->getRecvBuffer().find("\n")) != std::string::npos && !getClient(_poll_fds[i].fd)->getIsQuitting())
 						{
@@ -399,9 +406,10 @@ void Server::run()
 							getClient(_poll_fds[i].fd)->getRecvBuffer().erase(0, pos + 1);
 						}
 						/*
-						** Ici on surveille le flag handleQuit
-						** Si le flag est levé alors on retire le client ici.
-						** i-- puis continue : le slot i contient maintenant un autre client, qu'il faut traiter.
+						** Si handleQuit a levé le drapeau _is_quitting, on retire le client ici, après la boucle de lecture.
+						** i-- puis continue : la case i contient maintenant un autre client.
+						** Ce test passe avant celui de la taille : après un QUIT, le buffer peut contenir des lignes
+							complètes non lues, ce n'est pas une ligne trop longue.
 						*/
 						if (getClient(_poll_fds[i].fd)->getIsQuitting())
 						{
@@ -421,18 +429,16 @@ void Server::run()
 							i--;
 							continue;
 						}
-                    }
+					}
 				}
 			}
 			/*
-  			** POLLOUT dans revents : le socket de ce client est prêt à recevoir des données.
-  			** On envoie alors ce qui attend dans son _sendBuffer (réponses du serveur, messages relayés).
-  			** send() retourne le nombre d'octets réellement partis. Ça peut être moins que demandé
-  			si le buffer d'envoi du système est presque plein : le reste ne doit pas être perdu.
-  			** Donc on efface du _sendBuffer seulement les octets partis (erase(0, send_ret)) : ce qui
-  			n'est pas parti sera renvoyé au prochain tour, tant que POLLOUT reste demandé.
-  			** Si send() retourne -1, c'est une erreur : on n'efface rien (-1 ne peut pas servir de taille).
-  			*/
+			** POLLOUT dans revents : le socket de ce client est prêt à recevoir des données.
+			** On envoie ce qui attend dans son _sendBuffer (réponses du serveur, messages relayés).
+			** send() retourne le nombre d'octets réellement partis, parfois moins que demandé : on efface
+				seulement ceux-là. Le reste partira à un prochain tour (POLLOUT sera encore demandé).
+			** Si send() retourne -1 : erreur sur ce client, on le retire (puis i-- et continue).
+			*/
 			if (_poll_fds[i].revents & POLLOUT)
 			{
 				ssize_t send_ret = send(_poll_fds[i].fd, getClient(_poll_fds[i].fd)->getSendBuffer().c_str(), getClient(_poll_fds[i].fd)->getSendBuffer().length(), 0);
@@ -455,7 +461,7 @@ void Server::run()
 	}
 }
 
-Client* Server::getClient(int fd)
+Client *Server::getClient(int fd)
 {
 	/*
 	** Retourne le Client dont le fd vaut fd, ou NULL s'il n'existe pas.
@@ -465,27 +471,24 @@ Client* Server::getClient(int fd)
 	ce qui fausserait la map sans que rien ne le signale.
 	** it->second est la valeur de l'élément (le Client*), it->first serait la clé (le fd).
 	*/
-	std::map<int, Client*>::iterator it = _clients.find(fd);
+	std::map<int, Client *>::iterator it = _clients.find(fd);
 	if (it == _clients.end())
 		return (NULL);
 	return (it->second);
 }
 
 /*
-** On parcourt tous les channels : on y retire le client, et on supprime ceux qui deviennent vides.
-** erase(it++) : on avance l'itérateur avant de supprimer, sinon il serait invalidé.
+** Retire le client du slot i :
+** 1. on le retire de tous les channels, et on supprime ceux qui deviennent vides.
+	erase(it++) avance l'itérateur avant la suppression, sinon il serait invalidé ;
+** 2. on libère l'objet Client, on retire sa clé de la map _clients, puis on ferme son fd ;
+** 3. on comble le trou de _poll_fds en y plaçant la dernière case (le tableau ne doit pas avoir de
+	trou) et on décrémente _nfsd.
+** On sauvegarde le fd AVANT l'échange : après, _poll_fds[i].fd est celui d'un autre client.
 */
 void Server::removeClient(int i)
 {
-	/*
-	** Retire le client du slot i :
-	** 1. on le retire de tous les channels (et on supprime ceux qui deviennent vides) ;
-	** 2. on libère l'objet Client, on retire sa clé de la map _clients, puis on ferme son fd ;
-	** 3. on comble le trou de _poll_fds en y plaçant la dernière case (un tableau ne peut pas avoir de
-	trou) et on décrémente _nfsd.
-	** On sauvegarde le fd AVANT l'échange : après, _poll_fds[i].fd est celui d'un autre client.
-	*/
-	std::map<std::string, Channel*>::iterator it;
+	std::map<std::string, Channel *>::iterator it;
 	for (it = _channels.begin(); it != _channels.end();)
 	{
 		it->second->removeMember(_poll_fds[i].fd);
@@ -507,11 +510,11 @@ void Server::removeClient(int i)
 	_nfsd--;
 }
 
-std::vector<Channel*> Server::getChannelsForClient(Client *client)
+std::vector<Channel *> Server::getChannelsForClient(Client *client)
 {
-	std::vector<Channel*> clientChannels;
+	std::vector<Channel *> clientChannels;
 
-	for (std::map<std::string, Channel*>::iterator it = _channels.begin(); it != _channels.end(); ++it)
+	for (std::map<std::string, Channel *>::iterator it = _channels.begin(); it != _channels.end(); ++it)
 	{
 		if (it->second->hasMember(client))
 		{
