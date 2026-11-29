@@ -44,6 +44,9 @@ class Client
 		std::string	_hostname;
 		bool		_is_registered;
 		bool		_hasPass;
+		/*
+		** Vrai après un QUIT : run() retirera ce client après le traitement de la commande.
+		*/
 		bool		_is_quitting;
 		std::string	_recvBuffer;
 		std::string	_sendBuffer;
