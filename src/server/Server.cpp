@@ -357,7 +357,7 @@ void Server::run()
 				else
 				{
 					char buffer[1024];
-					ssize_t bytesReceived = recv(_poll_fds[i].fd, buffer, sizeof(buffer) - 1, 0);
+					ssize_t bytesReceived = recv(_poll_fds[i].fd, buffer, sizeof(buffer), 0);
 					if (bytesReceived <= 0)
 					{
 						if (bytesReceived == 0)
