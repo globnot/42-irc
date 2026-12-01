@@ -13,8 +13,8 @@
 #include <unistd.h>
 
 /*
-** sig_atomic_t= un type d'entier prevu pour les signaux. Garanti que l'ecriture se fait d'un seul coup.
-** volatile = dit au compilo : cette variable peut changer sans que mon code l'ait modifié, donc relis la a chaque fois.
+** sig_atomic_t= un type d'entier prevu pour les signaux. Garanti que l'ecriture se fait d'un seul coup (contrairement a d'autres types de variables parfois).
+** volatile = dit au compilo : cette variable peut changer a un moment imprevisible, donc relis la a chaque fois.
 */
 volatile sig_atomic_t g_sigInt = 0;
 
@@ -48,9 +48,6 @@ Server::Server(int port, const std::string &password) :
 		/*
 		** std::runtime_error est une classe de la lib standard faite pour représenter une erreur lors de l'execution du programme.
 		On l'utilise ici car on n'a pas notre propre classe d'exception custom.
-		** Elle transporte un message (jusqu'au try catch du main).
-		** C'est "throw" qui déclenche cela.
-		** Consequence : l'exception remonte au catch de main, qui affiche le message et retourne 1.
 		*/
 		throw std::runtime_error("socket creation failed");
 	}
@@ -101,6 +98,7 @@ Server::Server(int port, const std::string &password) :
 	server_addr.sin_family = AF_INET;
 	server_addr.sin_port = htons(port);
 	server_addr.sin_addr.s_addr = INADDR_ANY;
+
 	/*
 	** bind() : associe le socket (_socket_fd) à l'adresse et au port décrits dans server_addr.
 		Le port est alors réservé pour ce programme.
@@ -163,7 +161,7 @@ void Server::run()
 	/*
 	** Ignorer le signal SIGPIPE de facon globale :
 	** SIGPIPE = signal envoye par le systeme quand on ecrit (send()) sur une connexion
-	** fermee par l'autre cote. Par defaut, il tue le programme.
+	fermee par l'autre cote. Par defaut, il tue le programme.
 	** Avec SIG_IGN, send() retourne simplement -1 au lieu de tuer le serveur.
 	*/
 	std::signal(SIGPIPE, SIG_IGN);
@@ -179,7 +177,7 @@ void Server::run()
 	** La case 0 est le socket d'écoute, donc 99 clients au maximum.
 	** nfsd : nombre de cases valides du tableau. Donc nfsd - 1 = nombre de clients connectes.
 	** POLLIN sur un client (i != 0) = "il a envoyé des données, ou fermé la connexion".
-	Pour la case 0 (le socket d'écoute), POLLIN veut dire : "une nouvelle connexion attend".
+	** POLLIN sur i == 0 (le socket d'écoute), veut dire : "une nouvelle connexion attend".
 	*/
 	_poll_fds[0].fd = _socket_fd;
 	_poll_fds[0].events = POLLIN;
@@ -201,28 +199,15 @@ void Server::run()
 	*/
 
 	/*
-	** Boucle infinie.
-	** poll() bloque (le -1 signifie "attends indefiniment") jusqu'a ce qu'au moins un des poll_fds ait un evenement.
-	** Il remplit alors revents sur les fiches concernees (les fds), avec POLLIN (par exemple).
-	** Ensuite le for parcourt les cases et lit leur revents : d'abord les erreurs, puis POLLIN (& POLLIN),
-	puis POLLOUT.
-	** CAS 1, i == 0 (dont i == socket d'ecoute) alors une nouvelle connexion attend d'etre acceptée.
-	Si le tableau est plein (nfsd >= MAX_CLIENTS) : refus.
-	Sinon il est range dans la premiere case libre, il est ajouté à la map et nfsd est incrémenté.
-	** CAS 2, i != 0
-	recv() lit les donnees sur ce client precis, dans buffer. Son retour a 3 significations possibles :
-	0 : le client a fermé proprement la connexion.
-	-1 : erreur reseau
-	valeur positive : des donnees ont bien ete recues. bytesReceived indique le nombre d'octets. On ajoute les octets au _recvBuffer puis
-	on traite la ligne complete
+	** Boucle principale (tant que j'ai pas Ctrl-C).
 	*/
 	while (g_sigInt == 0)
 	{
 		/*
-		** Avant poll(), je prépare events pour chaque client (poll() le lit).
-		** POLLIN : toujours demandé, un client peut parler à tout moment.
-		** POLLOUT : seulement si son _sendBuffer n'est pas vide. Un socket est presque toujours prêt
-			à écrire : sans cette condition, poll() se réveillerait sans arrêt.
+		** Avant poll(), je parametre events pour chaque client (poll() le lit) :
+		- POLLIN : "previens moi si il y a quelque chose a lire" : toujours demandé, un client peut parler à tout moment.
+		- POLLOUT : "previens moi quand je peux envoyer" : seulement si son _sendBuffer n'est pas vide. Un socket est presque toujours prêt
+		à écrire : sans cette condition, poll() se réveillerait sans arrêt.
 		** Pendant l'appel, poll() remplit revents. Je le lis ensuite dans le for.
 		*/
 		for (int i = 1; i < _nfsd; i++)
@@ -247,6 +232,12 @@ void Server::run()
 				_poll_fds[i].events = POLLIN | POLLOUT;
 			}
 		}
+
+		/*
+		** poll() bloque (le -1 signifie "attends indefiniment") jusqu'a ce qu'au moins un des poll_fds ait un evenement.
+		** Il remplit alors revents sur les fiches concernees (les fds), avec POLLIN (par exemple).
+		** _poll_fds est un tableau de structures "pollfd", fourni par le systeme (#include <poll.h>). 
+		*/
 		int fds_ready = poll(_poll_fds, _nfsd, -1);
 		if (fds_ready == -1)
 		{
@@ -257,6 +248,10 @@ void Server::run()
 			perror("poll");
 			throw std::runtime_error("poll failed");
 		}
+
+		/*
+		** Ensuite le for parcourt les cases et lit leur revents : d'abord les erreurs, puis POLLIN (& POLLIN), puis POLLOUT.
+		*/
 		for (int i = 0; i < _nfsd; i++)
 		{
 			/*
@@ -265,16 +260,19 @@ void Server::run()
 			** On ne traite que s'il n'y a PAS POLLIN : si POLLIN est là, le client a peut-être envoyé une
 			dernière commande avant de partir. Le recv() plus bas lira les données ; à un tour suivant, il renverra 0 ou -1, et le
 			client sera retiré par ces branches.
-			** i == 0 : c'est le socket d'écoute, pas un client. On ne peut pas le retirer : le serveur ne
-			peut plus accepter personne, donc on arrête avec une exception (attrapée dans main).
-			** Sinon : on retire le client, puis i-- et continue (le slot i contient maintenant un autre client).
 			*/
 			if ((_poll_fds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) && !(_poll_fds[i].revents & POLLIN))
 			{
+				/*
+				** Si Socket d'écoute alors on lève une exception
+				*/
 				if (i == 0)
 				{
 					throw std::runtime_error("poll error on socket");
 				}
+				/*
+				** Sinon on retire le client, puis i-- et continue (le slot i contient maintenant un autre client)
+				*/
 				else
 				{
 					std::cout
@@ -287,6 +285,11 @@ void Server::run()
 			}
 			if (_poll_fds[i].revents & POLLIN)
 			{
+				/*
+				** CAS 1, i == 0 (dont i == socket d'ecoute) alors une nouvelle connexion attend d'etre acceptée.
+				** Si le tableau est plein (nfsd >= MAX_CLIENTS) : refus.
+				** Sinon il est range dans la premiere case libre, il est ajouté à la map et nfsd est incrémenté.
+				*/
 				if (i == 0)
 				{
 					int accept_fd = accept(_socket_fd, (struct sockaddr *)&client_addr, &client_size);
@@ -316,6 +319,9 @@ void Server::run()
 						*/
 						std::string clientIp = inet_ntoa(client_addr.sin_addr);
 						_poll_fds[_nfsd].fd = accept_fd;
+						/*
+						** Ici on rend le socket client non bloquant
+						*/
 						int socket_nonblock = fcntl(accept_fd, F_SETFL, O_NONBLOCK);
 						if (socket_nonblock == -1)
 						{
@@ -339,6 +345,15 @@ void Server::run()
 						}
 					}
 				}
+
+				/*
+				** CAS 2, i != 0 (il y a des donnees a lire)
+				** recv() lit les donnees sur ce client precis, dans buffer. Son retour a 3 significations possibles :
+				** 0 : le client a fermé proprement la connexion.
+				** -1 : erreur reseau
+				** valeur positive : des donnees ont bien ete recues. bytesReceived indique le nombre d'octets. On ajoute les octets au _recvBuffer puis
+				** on traite la ligne complete
+				*/
 				else
 				{
 					char buffer[1024];
@@ -371,6 +386,7 @@ void Server::run()
 							continue;
 						}
 					}
+
 					if (bytesReceived > 0)
 					{
 						/*
@@ -392,6 +408,10 @@ void Server::run()
 						** On affiche la commande, on la traite avec handleCommand, puis on erase du buffer la ligne
 						et son \n (pos + 1 caracteres). Ce qui suit (le debut d'une commande pas encore finie) reste dans le buffer.
 						*/
+
+						/*
+						** RESUME : appendToRecvBuffer concatene les buffers et handleCommand traite la commande des qu'une ligne est complete (\n)
+						*/
 						getClient(_poll_fds[i].fd)->appendToRecvBuffer(std::string(buffer, bytesReceived));
 						size_t pos;
 						while ((pos = getClient(_poll_fds[i].fd)->getRecvBuffer().find("\n")) != std::string::npos && !getClient(_poll_fds[i].fd)->getIsQuitting())
@@ -405,6 +425,7 @@ void Server::run()
 							handleCommand(getClient(_poll_fds[i].fd), substr);
 							getClient(_poll_fds[i].fd)->getRecvBuffer().erase(0, pos + 1);
 						}
+
 						/*
 						** Si handleQuit a levé le drapeau _is_quitting, on retire le client ici, après la boucle de lecture.
 						** i-- puis continue : la case i contient maintenant un autre client.
@@ -433,10 +454,9 @@ void Server::run()
 				}
 			}
 			/*
-			** POLLOUT dans revents : le socket de ce client est prêt à recevoir des données.
-			** On envoie ce qui attend dans son _sendBuffer (réponses du serveur, messages relayés).
+			** Si revents contient POLLOUT, j'envoie avec send() le _sendBuffer de ce client.
 			** send() retourne le nombre d'octets réellement partis, parfois moins que demandé : on efface
-				seulement ceux-là. Le reste partira à un prochain tour (POLLOUT sera encore demandé).
+			seulement ceux-là. Le reste partira à un prochain tour (POLLOUT sera encore demandé).
 			** Si send() retourne -1 : erreur sur ce client, on le retire (puis i-- et continue).
 			*/
 			if (_poll_fds[i].revents & POLLOUT)
