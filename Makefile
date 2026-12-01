@@ -10,29 +10,29 @@ RESET		= \033[0m
 # Project
 NAME		= ircserv
 CC			= c++
-CFLAGS		= -Wall -Wextra -Werror -std=c++98
+CFLAGS		= -Wall -Wextra -Werror -std=c++98 -MMD -MP -Iinclude
 
 # Directories
 OBJ_DIR		= objs
 
 # Sources
-SRCS		= 	main.cpp \
-				Server.cpp \
-				Client.cpp \
-				Channel.cpp \
-				Command.cpp \
-				Pass.cpp \
-				Nick.cpp \
-				User.cpp \
-				Ping.cpp \
-				Join.cpp \
-				Privmsg.cpp \
-				Topic.cpp \
-				Kick.cpp \
-				Quit.cpp \
-				Invite.cpp \
-				Mode.cpp \
-				Part.cpp
+SRCS		= 	src/main.cpp \
+				src/server/Server.cpp \
+				src/core/Client.cpp \
+				src/core/Channel.cpp \
+				src/commands/Command.cpp \
+				src/commands/Pass.cpp \
+				src/commands/Nick.cpp \
+				src/commands/User.cpp \
+				src/commands/Ping.cpp \
+				src/commands/Join.cpp \
+				src/commands/Privmsg.cpp \
+				src/commands/Topic.cpp \
+				src/commands/Kick.cpp \
+				src/commands/Quit.cpp \
+				src/commands/Invite.cpp \
+				src/commands/Mode.cpp \
+				src/commands/Part.cpp
 
 # Objects
 OBJS		= $(SRCS:%.cpp=$(OBJ_DIR)/%.o)
@@ -62,3 +62,5 @@ fclean: clean
 re: fclean all
 
 .PHONY: all clean fclean re
+
+-include $(OBJS:.o=.d)
