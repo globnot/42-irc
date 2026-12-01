@@ -212,6 +212,7 @@ void Server::run()
 		*/
 		for (int i = 1; i < _nfsd; i++)
 		{
+			Client *client = getClient(_poll_fds[i].fd);
 			/*
 			** Limite du _sendBuffer : un client qui ne lit plus (suspendu avec ^Z, connexion tres lente) laisse
 			son _sendBuffer grossir a chaque message relaye, car send() ne part plus. Sans limite, un client
@@ -219,7 +220,7 @@ void Server::run()
 			** Si le _sendBuffer depasse SEND_BUFFER_LIMIT, on deconnecte ce client.
 			** removeClient(i), i-- puis continue : le slot i contient maintenant un autre client.
 			*/
-			if (getClient(_poll_fds[i].fd)->getSendBuffer().size() > SEND_BUFFER_LIMIT)
+			if (client->getSendBuffer().size() > SEND_BUFFER_LIMIT)
 			{
 				std::cout << "client disconnected (send buffer full)" << std::endl;
 				removeClient(i);
@@ -227,7 +228,7 @@ void Server::run()
 				continue;
 			}
 			_poll_fds[i].events = POLLIN;
-			if (!getClient(_poll_fds[i].fd)->getSendBuffer().empty())
+			if (!client->getSendBuffer().empty())
 			{
 				_poll_fds[i].events = POLLIN | POLLOUT;
 			}
@@ -236,7 +237,7 @@ void Server::run()
 		/*
 		** poll() bloque (le -1 signifie "attends indefiniment") jusqu'a ce qu'au moins un des poll_fds ait un evenement.
 		** Il remplit alors revents sur les fiches concernees (les fds), avec POLLIN (par exemple).
-		** _poll_fds est un tableau de structures "pollfd", fourni par le systeme (#include <poll.h>). 
+		** _poll_fds est un tableau de structures "pollfd", fourni par le systeme (#include <poll.h>).
 		*/
 		int fds_ready = poll(_poll_fds, _nfsd, -1);
 		if (fds_ready == -1)
@@ -251,9 +252,11 @@ void Server::run()
 
 		/*
 		** Ensuite le for parcourt les cases et lit leur revents : d'abord les erreurs, puis POLLIN (& POLLIN), puis POLLOUT.
+		** On va parcourir a chaque tour, tous les _poll_fds[i] en commencant par [0], le socket d'écoute.
 		*/
 		for (int i = 0; i < _nfsd; i++)
 		{
+			Client *client = getClient(_poll_fds[i].fd);
 			/*
 			** POLLERR / POLLHUP / POLLNVAL : poll() les met dans revents même si on ne les a pas demandés.
 			** POLLERR = erreur sur le socket, POLLHUP = l'autre côté a raccroché, POLLNVAL = fd invalide.
@@ -412,18 +415,18 @@ void Server::run()
 						/*
 						** RESUME : appendToRecvBuffer concatene les buffers et handleCommand traite la commande des qu'une ligne est complete (\n)
 						*/
-						getClient(_poll_fds[i].fd)->appendToRecvBuffer(std::string(buffer, bytesReceived));
+						client->appendToRecvBuffer(std::string(buffer, bytesReceived));
 						size_t pos;
-						while ((pos = getClient(_poll_fds[i].fd)->getRecvBuffer().find("\n")) != std::string::npos && !getClient(_poll_fds[i].fd)->getIsQuitting())
+						while ((pos = client->getRecvBuffer().find("\n")) != std::string::npos && !client->getIsQuitting())
 						{
-							std::string substr = getClient(_poll_fds[i].fd)->getRecvBuffer().substr(0, pos);
+							std::string substr = client->getRecvBuffer().substr(0, pos);
 							if (!substr.empty() && substr[substr.length() - 1] == '\r')
 							{
 								substr.erase(substr.length() - 1);
 							}
 							std::cout << "Command received: " << substr << std::endl;
-							handleCommand(getClient(_poll_fds[i].fd), substr);
-							getClient(_poll_fds[i].fd)->getRecvBuffer().erase(0, pos + 1);
+							handleCommand(client, substr);
+							client->getRecvBuffer().erase(0, pos + 1);
 						}
 
 						/*
@@ -432,7 +435,7 @@ void Server::run()
 						** Ce test passe avant celui de la taille : après un QUIT, le buffer peut contenir des lignes
 							complètes non lues, ce n'est pas une ligne trop longue.
 						*/
-						if (getClient(_poll_fds[i].fd)->getIsQuitting())
+						if (client->getIsQuitting())
 						{
 							removeClient(i);
 							i--;
@@ -443,7 +446,7 @@ void Server::run()
 						** Si le morceau dépasse RECV_BUFFER_LIMIT, le client flood ou a planté en plein envoi : on le deconnecte, sinon le buffer grossirait sans limite.
 						** RECV_BUFFER_LIMIT = 512 car c'est la taille max d'une ligne IRC.
 						*/
-						if (getClient(_poll_fds[i].fd)->getRecvBuffer().size() > RECV_BUFFER_LIMIT)
+						if (client->getRecvBuffer().size() > RECV_BUFFER_LIMIT)
 						{
 							std::cout << "client disconnected (line too long)" << std::endl;
 							removeClient(i);
@@ -461,7 +464,7 @@ void Server::run()
 			*/
 			if (_poll_fds[i].revents & POLLOUT)
 			{
-				ssize_t send_ret = send(_poll_fds[i].fd, getClient(_poll_fds[i].fd)->getSendBuffer().c_str(), getClient(_poll_fds[i].fd)->getSendBuffer().length(), 0);
+				ssize_t send_ret = send(_poll_fds[i].fd, client->getSendBuffer().c_str(), client->getSendBuffer().length(), 0);
 				if (send_ret == -1)
 				{
 					perror("send");
@@ -474,7 +477,7 @@ void Server::run()
 				}
 				else
 				{
-					getClient(_poll_fds[i].fd)->getSendBuffer().erase(0, send_ret);
+					client->getSendBuffer().erase(0, send_ret);
 				}
 			}
 		}
