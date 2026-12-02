@@ -218,12 +218,11 @@ void Server::run()
 			son _sendBuffer grossir a chaque message relaye, car send() ne part plus. Sans limite, un client
 			gele pendant qu'un autre flood un channel ferait grossir la memoire du serveur sans fin.
 			** Si le _sendBuffer depasse SEND_BUFFER_LIMIT, on deconnecte ce client.
-			** removeClient(i), i-- puis continue : le slot i contient maintenant un autre client.
+			** removeClient(i, ...), i-- puis continue : le slot i contient maintenant un autre client.
 			*/
 			if (client->getSendBuffer().size() > SEND_BUFFER_LIMIT)
 			{
-				std::cout << "client disconnected (send buffer full)" << std::endl;
-				removeClient(i);
+				removeClient(i, "send buffer full");
 				i--;
 				continue;
 			}
@@ -278,10 +277,7 @@ void Server::run()
 				*/
 				else
 				{
-					std::cout
-						<< "client disconnected (poll error)"
-						<< std::endl;
-					removeClient(i);
+					removeClient(i, "poll error");
 					i--;
 					continue;
 				}
@@ -365,10 +361,7 @@ void Server::run()
 					{
 						if (bytesReceived == 0)
 						{
-							std::cout
-								<< "client is disconnected"
-								<< std::endl;
-							removeClient(i);
+							removeClient(i, "connection closed");
 							i--;
 							/*
 							** removeClient a mis l'ancien dernier client dans la case i (ou la case n'est plus utilisée).
@@ -381,10 +374,7 @@ void Server::run()
 						}
 						else
 						{
-							std::cout
-								<< "error: message reception failed"
-								<< std::endl;
-							removeClient(i);
+							removeClient(i, "message reception failed");
 							i--;
 							continue;
 						}
@@ -437,7 +427,7 @@ void Server::run()
 						*/
 						if (client->getIsQuitting())
 						{
-							removeClient(i);
+							removeClient(i, "quit");
 							i--;
 							continue;
 						}
@@ -448,8 +438,7 @@ void Server::run()
 						*/
 						if (client->getRecvBuffer().size() > RECV_BUFFER_LIMIT)
 						{
-							std::cout << "client disconnected (line too long)" << std::endl;
-							removeClient(i);
+							removeClient(i, "line too long");
 							i--;
 							continue;
 						}
@@ -468,10 +457,7 @@ void Server::run()
 				if (send_ret == -1)
 				{
 					perror("send");
-					std::cout
-						<< "error: send failed"
-						<< std::endl;
-					removeClient(i);
+					removeClient(i, "send failed");
 					i--;
 					continue;
 				}
@@ -509,8 +495,9 @@ Client *Server::getClient(int fd)
 	trou) et on décrémente _nfsd.
 ** On sauvegarde le fd AVANT l'échange : après, _poll_fds[i].fd est celui d'un autre client.
 */
-void Server::removeClient(int i)
+void Server::removeClient(int i, const std::string &reason)
 {
+	std::cout << "client disconnected (" << reason << ")" << std::endl;
 	std::map<std::string, Channel *>::iterator it;
 	for (it = _channels.begin(); it != _channels.end();)
 	{
