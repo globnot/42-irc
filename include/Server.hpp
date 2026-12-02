@@ -46,7 +46,7 @@ class Server
 
 		Server(const Server &src);
 		Server &operator=(const Server &src);
-		void removeClient(int i);
+		void removeClient(int i, const std::string &reason);
 		Client* getClient(int fd);
 		std::vector<Channel*> getChannelsForClient(Client *client);
 		std::string toLower(const std::string &str) const;
